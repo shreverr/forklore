@@ -25,7 +25,7 @@ export default function AccountPage() {
   const out = async () => { await supabase.auth.signOut(); router.push('/home'); };
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="mb-6 font-pixel text-4xl">Account</h1>
+      <h1 className="mb-6 font-medium tracking-tight text-4xl">Account</h1>
       <div className="divide-y border-y">
         {user.is_anonymous
           ? <Row icon={Mail} title="Guest" text="Your work lives only in this browser until you add an email.">

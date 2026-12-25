@@ -1,11 +1,14 @@
 // Saved work, read and written straight from the browser. Row level security keeps each learner to their own rows.
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from './api';
-import { byIdea } from './logic';
+import { cardsOf, isDoc, isPending, marksOf, type Doc } from './interactive';
+import { byIdea, nextGap } from './logic';
 import { queryClient } from './query';
 import { useUser } from './session';
 import { rows, supabase } from './supabase';
-import type { CourseRow, LessonRow, QuizMark, ReviewRow } from './types';
+import type { QuizItem } from './schemas';
+import type { CourseRow, LessonRow, LessonState, QuizMark, ReviewRow } from './types';
 
 const now = () => new Date().toISOString();
 export type Progress = { course_id: string; key: string; quiz: QuizMark[] | null; title: string };
@@ -17,10 +20,15 @@ export const useDue = () => useQuery({ queryKey: ['due'], enabled: !!useUser(), 
 export const useNextReview = () => useQuery({ queryKey: ['due', 'next'], enabled: !!useUser(), queryFn: async () => (await rows<{ due_at: string }[]>(supabase.from('reviews').select('due_at').gt('due_at', now()).order('due_at').limit(1)))[0]?.due_at ?? null });
 
 const lessonQuery = (course_id: string, key: string) => ({ queryKey: ['lesson', course_id, key], staleTime: Infinity, retry: false });
-/** An existing lesson opens at once. A missing one is written, which takes a minute or two. */
+const unbuilt = (r?: LessonRow | null) => !!r && isDoc(r.data) && r.data.blocks.some(isPending);
+/** An existing lesson opens at once. A missing one is written, which takes a minute or two. Its interactives follow one by one, so an unfinished lesson is read again until they are all there. */
 export const useLesson = (course_id: string, key: string) => useQuery({
   ...lessonQuery(course_id, key), enabled: !!useUser(),
-  queryFn: async () => (await rows<LessonRow | null>(supabase.from('lessons').select('*').eq('course_id', course_id).eq('key', key).maybeSingle())) ?? api('lesson', { course_id, key }),
+  refetchInterval: q => (unbuilt(q.state.data) ? 5000 : false),
+  queryFn: async (): Promise<LessonRow> => {
+    const row = await rows<LessonRow | null>(supabase.from('lessons').select('*').eq('course_id', course_id).eq('key', key).maybeSingle()), known = queryClient.getQueryData(lessonQuery(course_id, key).queryKey);
+    return row && (known || !unbuilt(row)) ? row : api('lesson', { course_id, key });   // asking the server for an unfinished lesson makes it carry on building
+  },
 });
 /** Write a lesson ahead of time, so it opens without a wait. */
 export const prepareLesson = (course_id: string, key: string) => { void queryClient.prefetchQuery({ ...lessonQuery(course_id, key), queryFn: () => api('lesson', { course_id, key }) }).then(() => queryClient.invalidateQueries({ queryKey: ['progress'] })); };
@@ -57,4 +65,22 @@ export const saveSkills = async (course_id: string, marks: Pick<QuizMark, 'idea'
   byIdea(marks).forEach(m => { skills[m.idea] = m.ok && m.sure && !m.hints ? 'solid' : 'shaky'; });
   await rows(supabase.from('courses').update({ skills }).eq('id', course_id));
   await queryClient.invalidateQueries({ queryKey: ['courses'] });
+};
+/** Turns answers into skills and review dates. items[i] is the question behind marks[i]. */
+export const saveMarks = async (course_id: string, marks: QuizMark[], items: QuizItem[]) => {
+  await saveSkills(course_id, marks);
+  const due = byIdea(marks).map(m => { const gap = nextGap(null, m.ok && !m.hints, m.sure); return { course_id, idea: m.idea, item: items[m.at], gap_days: gap, due_at: new Date(Date.now() + gap * 864e5).toISOString() }; });
+  await rows(supabase.from('reviews').upsert(due, { onConflict: 'course_id,idea' }));
+};
+
+let saving: Promise<unknown> = Promise.resolve();
+/** Saves the learner's place. Saves go one after another, so an older one never lands last. */
+export const saveState = (row: LessonRow, state: LessonState) => {
+  queryClient.setQueryData<LessonRow>(lessonQuery(row.course_id, row.key).queryKey, r => r && { ...r, state });
+  return saving = saving.then(() => rows(supabase.from('lessons').update({ state }).eq('id', row.id))).catch(() => { toast.error('Your progress is not saving. Check the connection.', { id: 'saving' }); });
+};
+export const finishDoc = async (course_id: string, row: LessonRow & { data: Doc }, state: LessonState) => {
+  await saving;
+  await saveMarks(course_id, state.quiz ?? marksOf(row.data, state.picks), cardsOf(row.data, state.picks));
+  await Promise.all([queryClient.invalidateQueries({ queryKey: ['due'] }), queryClient.invalidateQueries({ queryKey: ['progress'] })]);
 };

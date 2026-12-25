@@ -13,6 +13,7 @@ export type OpenCourse = Pick<CourseRow, 'id' | 'title' | 'goal' | 'syllabus' | 
 /** Where the learner clicked. `line` names the block they were reading, so they can be brought back to it. */
 export type Spot = { text: string; passage: string; line: string | null; el: HTMLElement; rect: DOMRect; inPanel: boolean; id?: string };
 type View = { kind: 'fork' } | { kind: 'map' } | { kind: 'page'; page: number; quote?: string } | null;
+export type OldRow = Pick<LessonRow, 'id' | 'key' | 'state'> & { data: Lesson };
 type State = {
   course: OpenCourse; id: string; key: string; data: Lesson; demo: boolean; S: LessonState; step: StepId;
   peek: Spot | null; view: View; trail: string[]; from: { line: string | null; el: HTMLElement } | null; recap: { line: string; id: string } | null; quizzing: boolean;
@@ -35,7 +36,7 @@ export const done = (step: StepId) => { const s = lesson.get(); if (s && !s.S.do
 
 /* ---------- Opening and moving ---------- */
 export const stepsOf = (l: Lesson) => STEP_IDS.filter(s => s !== 'explore' || l.explore);
-export function openLesson(course: OpenCourse, row: Pick<LessonRow, 'id' | 'key' | 'data' | 'state'>, demo = false) {
+export function openLesson(course: OpenCourse, row: OldRow, demo = false) {
   const all = stepsOf(row.data), asked = new URLSearchParams(location.search).get('step') as StepId, seen = row.state.done ?? {};
   const step = all.includes(asked) ? asked : row.state.quiz ? 'finish' : all.find(s => !seen[s]) ?? 'guess';
   opened = step; held = false;

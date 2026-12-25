@@ -24,13 +24,13 @@ export default function HomePage() {
   const now = rows.find(r => r.next >= 0 && r.done) ?? rows.find(r => r.next >= 0);
 
   const resume = setup && (
-    <Link href="/new" className="flex items-center gap-4 border border-dashed border-input p-4 transition-colors hover:border-lav hover:bg-accent/40">
+    <Link href="/new" className="rounded-lg flex items-center gap-4 border border-dashed border-input p-4 transition-colors hover:border-lav hover:bg-accent/40">
       <Hammer className="size-5 shrink-0 text-lav" /><span className="min-w-0 flex-1"><span className="block text-sm text-muted-foreground">Carry on setting up</span><span className="block truncate">{setup.goal || setup.upload?.name}</span></span><ArrowRight className="size-5 shrink-0" />
     </Link>
   );
   if (!rows.length) return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-pixel text-[clamp(32px,5vw,48px)] leading-[1.1]">What do you want to be able to do?</h1>
+      <h1 className="font-medium tracking-tight text-[clamp(32px,5vw,48px)] leading-[1.1]">What do you want to be able to do?</h1>
       <p className="mt-4 mb-8 text-lg text-muted-foreground">Forklore checks what you know, then teaches only the gap.</p>
       {resume && <div className="mb-5">{resume}</div>}
       <Composer examples />
@@ -40,17 +40,17 @@ export default function HomePage() {
   return (
     <div className="grid gap-12">
       <section>
-        <h1 className="mb-6 font-pixel text-4xl">Pick up where you left off</h1>
+        <h1 className="mb-6 font-medium tracking-tight text-4xl">Pick up where you left off</h1>
         <div className={cn('grid gap-4', !!due.length && 'md:grid-cols-[1.7fr_1fr]')}>
           {now ? (
-            <div className="dots relative flex flex-col border border-violet bg-[#2c203c] p-6 sm:p-7">
+            <div className="relative flex flex-col rounded-[20px] bg-muted p-6 sm:p-7">
               <p className="text-sm text-foreground/75">{now.name}</p>
               <h2 className="mt-2 mb-6 text-2xl leading-8 font-medium">{now.plan[now.next]}</h2>
               <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-4"><Button asChild variant="gold"><Link href={`/lesson/${now.id}/${encodeURIComponent(now.syllabus[now.next].id)}`}>{now.done ? 'Next lesson' : 'Start lesson 1'}<ArrowRight /></Link></Button><span className="font-mono text-sm text-foreground/75">{now.syllabus[now.next].minutes || 20} min</span></div>
             </div>
-          ) : <div className="flex items-center gap-4 border bg-card p-6"><Trophy className="size-7 text-gold" /><p>Every lesson is finished. Set a new goal below.</p></div>}
-          {!!due.length && <div className="flex flex-col border bg-card p-6 sm:p-7">
-            <Brain className="size-6 text-gold" /><p className="mt-4 font-pixel text-4xl">{due.length}</p><p className="mt-1 mb-6 text-muted-foreground">{due.length === 1 ? 'idea is due for review' : 'ideas are due for review'}</p>
+          ) : <div className="rounded-[20px] flex items-center gap-4 border bg-card p-6"><Trophy className="size-7 text-gold" /><p>Every lesson is finished. Set a new goal below.</p></div>}
+          {!!due.length && <div className="rounded-[20px] flex flex-col border bg-card p-6 sm:p-7">
+            <Brain className="size-6 text-gold" /><p className="mt-4 font-medium tracking-tight text-4xl">{due.length}</p><p className="mt-1 mb-6 text-muted-foreground">{due.length === 1 ? 'idea is due for review' : 'ideas are due for review'}</p>
             <Button asChild className="mt-auto self-start"><Link href="/review">Review now</Link></Button>
           </div>}
         </div>
@@ -58,17 +58,17 @@ export default function HomePage() {
         {resume && <div className="mt-4">{resume}</div>}
       </section>
       <section>
-        <h2 className="mb-5 font-pixel text-2xl">Courses</h2>
+        <h2 className="mb-5 font-medium tracking-tight text-2xl">Courses</h2>
         <ul className="grid gap-4 sm:grid-cols-2">
           {rows.map(c => (
-            <li key={c.id}><Link href={`/course/${c.id}`} className="flex h-full flex-col border bg-card p-5 transition-colors hover:border-lav hover:bg-accent/40">
+            <li key={c.id}><Link href={`/course/${c.id}`} className="rounded-[20px] flex h-full flex-col border bg-card p-5 transition-colors hover:border-lav hover:bg-accent/40">
               <span className="flex items-start gap-3 text-lg leading-7">{c.upload_id && <FileText className="mt-1 size-5 shrink-0 text-lav" />}{c.name}</span>
-              <span className="mt-auto pt-6"><Meter value={c.done} max={c.syllabus.length} cells={c.syllabus.length} on="bg-mint" /><span className="mt-2.5 block text-sm text-muted-foreground">{c.done} of {c.syllabus.length} lessons</span></span>
+              <span className="mt-auto pt-6"><Meter value={c.done} max={c.syllabus.length} on="bg-mint" /><span className="mt-2.5 block text-sm text-muted-foreground">{c.done} of {c.syllabus.length} lessons</span></span>
             </Link></li>
           ))}
         </ul>
       </section>
-      <section><h2 className="mb-5 font-pixel text-2xl">Start something new</h2><Composer /></section>
+      <section><h2 className="mb-5 font-medium tracking-tight text-2xl">Start something new</h2><Composer /></section>
     </div>
   );
 }

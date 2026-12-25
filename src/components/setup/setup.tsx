@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 
 const NAMES: Record<Step, { name: string; icon: LucideIcon }> = { questions: { name: 'Questions', icon: CircleHelp }, overview: { name: 'Overview', icon: ScrollText }, card: { name: 'Goal', icon: Flag }, level: { name: 'Level', icon: Gauge }, skills: { name: 'Your map', icon: MapIcon }, plan: { name: 'Plan', icon: ListChecks } };
 const go = (step: Step, more: Partial<Draft> = {}) => { patchDraft({ step, ...more }); scrollTo(0, 0); };
-const H = ({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) => <header className="mb-8"><h1 className="font-pixel text-[clamp(28px,4.6vw,40px)] leading-[1.15]">{children}</h1>{sub && <p className="mt-3 text-lg leading-7 text-muted-foreground">{sub}</p>}</header>;
+const H = ({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) => <header className="mb-8"><h1 className="font-medium tracking-tight text-[clamp(28px,4.6vw,40px)] leading-[1.15]">{children}</h1>{sub && <p className="mt-3 text-lg leading-7 text-muted-foreground">{sub}</p>}</header>;
 
 /** Fetches one part of the draft once and keeps it there, so going back or reloading costs nothing. */
 function usePart<K extends 'questions' | 'card' | 'level' | 'plan'>(d: Draft, key: K, job: () => Promise<NonNullable<Draft[K]>>) {
@@ -50,7 +50,7 @@ export function Setup() {
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:py-14">
-        {!d || !Part ? <div className="grid justify-items-center gap-5 py-20 text-center"><h1 className="font-pixel text-2xl">Nothing is being set up</h1><Button asChild><Link href="/home">Start with a goal</Link></Button></div>
+        {!d || !Part ? <div className="grid justify-items-center gap-5 py-20 text-center"><h1 className="font-medium tracking-tight text-2xl">Nothing is being set up</h1><Button asChild><Link href="/home">Start with a goal</Link></Button></div>
           : !user ? <SignedOut what="Continue to build your course" />
           : <motion.div key={d.step} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}><Part d={d} /></motion.div>}
       </main>
@@ -90,7 +90,7 @@ function Goal({ d }: { d: Draft }) {
   return (
     <form action={save}>
       <H sub="Change anything that is not quite right.">Your goal</H>
-      <div className="grid gap-5 border border-violet bg-[#2c203c] p-5 sm:p-7">
+      <div className="grid gap-5 rounded-[20px] bg-muted p-5 sm:p-7">
         <label className="grid gap-2 text-sm text-foreground/75"><span className="flex items-center gap-2"><Flag className="size-4 text-gold" />When you finish</span><textarea name="can" defaultValue={c.can} key={c.can} required maxLength={1000} className={cn(field, 'field-sizing-content resize-none py-3 text-lg leading-7 text-foreground')} /></label>
         <label className="grid gap-2 text-sm text-foreground/75"><span className="flex items-center gap-2"><Wrench className="size-4 text-gold" />The project that proves it</span><textarea name="project" defaultValue={c.project} key={c.project} required maxLength={1000} className={cn(field, 'field-sizing-content resize-none py-3 leading-7 text-foreground')} /></label>
         <div className="grid gap-5 sm:grid-cols-2">{(['hours', 'deadline'] as const).map(k => <label key={k} className="grid gap-2 text-sm text-foreground/75">{k === 'hours' ? 'Time' : 'Deadline'}<input name={k} defaultValue={c[k]} key={c[k]} maxLength={100} className={cn(field, 'h-11 text-foreground')} /></label>)}</div>
@@ -118,7 +118,7 @@ function Overview({ d }: { d: Draft }) {
     <>
       <p className="mb-3 font-mono text-sm text-muted-foreground">{up.name}, {up.pages} {up.pages === 1 ? 'page' : 'pages'}</p>
       <H>{o.title}</H>
-      {!!up.unread.length && <p className="mb-6 flex gap-3 border border-gold/40 bg-gold/10 p-4"><TriangleAlert className="size-5 shrink-0 text-gold" />These pages could not be read, so nothing from them is taught: {up.unread.join(', ')}.</p>}
+      {!!up.unread.length && <p className="rounded-lg mb-6 flex gap-3 border border-gold/40 bg-gold/10 p-4"><TriangleAlert className="size-5 shrink-0 text-gold" />These pages could not be read, so nothing from them is taught: {up.unread.join(', ')}.</p>}
       <dl className="grid divide-y border-y">
         {parts.map(([name, p]) => (
           <div key={name} className="grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[130px_1fr]"><dt className="text-muted-foreground">{name}</dt><dd className="leading-7">{p.text}
@@ -126,7 +126,7 @@ function Overview({ d }: { d: Draft }) {
         ))}
       </dl>
       <h2 className="mt-10 mb-4 text-xl font-medium">What do you want from it?</h2>
-      <div className="grid gap-3 sm:grid-cols-2">{PURPOSES.map(p => <button key={p.name} type="button" onClick={() => pick(p)} className="flex gap-4 border bg-card p-5 text-left transition-colors hover:border-lav hover:bg-accent/50"><p.icon className="mt-0.5 size-5 shrink-0 text-lav" /><span><span className="block font-medium">{p.name}</span><span className="text-sm text-muted-foreground">{p.line}</span></span></button>)}</div>
+      <div className="grid gap-3 sm:grid-cols-2">{PURPOSES.map(p => <button key={p.name} type="button" onClick={() => pick(p)} className="rounded-[20px] flex gap-4 border bg-card p-5 text-left transition-colors hover:border-lav hover:bg-accent/50"><p.icon className="mt-0.5 size-5 shrink-0 text-lav" /><span><span className="block font-medium">{p.name}</span><span className="text-sm text-muted-foreground">{p.line}</span></span></button>)}</div>
     </>
   );
 }

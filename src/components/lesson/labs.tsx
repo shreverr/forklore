@@ -31,10 +31,10 @@ function Sliders({ x, onDone }: Props) {
     );
   }
   return (
-    <div className="grid gap-7 border bg-card p-5 sm:p-7">
+    <div className="rounded-[20px] grid gap-7 border bg-card p-5 sm:p-7">
       {art}
       <div className="grid gap-5">{vars.map(v => <label key={v.id} className="grid gap-1"><span className="flex justify-between gap-4"><span>{v.label}</span><output className="font-mono text-gold">{nice(val[v.id])}</output></span><input type="range" min={v.min} max={v.max} step={v.step} value={val[v.id]} onChange={e => move(v.id, +e.target.value)} style={{ '--fill': `${((val[v.id] - v.min) / (v.max - v.min)) * 100}%` } as React.CSSProperties} /></label>)}</div>
-      {!!x.outputs!.length && <dl className="flex flex-wrap gap-x-12 gap-y-5 border-t pt-5">{x.outputs!.map((o, i) => <div key={i}><dt className="text-sm text-muted-foreground">{o.label}</dt><dd className="mt-1 font-pixel text-3xl">{nice(f.outs[i](val))} <span className="font-sans text-base text-muted-foreground">{o.unit}</span></dd></div>)}</dl>}
+      {!!x.outputs!.length && <dl className="flex flex-wrap gap-x-12 gap-y-5 border-t pt-5">{x.outputs!.map((o, i) => <div key={i}><dt className="text-sm text-muted-foreground">{o.label}</dt><dd className="mt-1 font-medium tracking-tight text-3xl">{nice(f.outs[i](val))} <span className="font-sans text-base text-muted-foreground">{o.unit}</span></dd></div>)}</dl>}
       {say && <p role="status" className="border-l-2 border-gold pl-4 leading-7">{say}</p>}
       {moves >= 5 && <p className="leading-7 text-muted-foreground">{x.why}</p>}
     </div>
@@ -49,7 +49,7 @@ function Order({ x, onDone }: Props) {
     <div className="grid gap-5">
       <Reorder.Group axis="y" values={order} onReorder={o => { setOrder(o); setChecked(false); }} className="grid gap-2">
         {order.map((n, i) => (
-          <Reorder.Item key={n} value={n} className={cn('flex items-center gap-3 border border-input bg-card py-2 pr-2 pl-3 select-none', checked && (n === i ? 'border-mint' : 'border-dashed border-coral'))}>
+          <Reorder.Item key={n} value={n} className={cn('rounded-[20px] flex items-center gap-3 border border-input bg-card py-2 pr-2 pl-3 select-none', checked && (n === i ? 'border-mint' : 'border-dashed border-coral'))}>
             <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" /><span className="flex-1 leading-6">{items[n].text}</span>{checked && (n === i ? <Check aria-label="In place" className="size-4 text-mint" /> : <TriangleAlert aria-label="Out of place" className="size-4 text-coral" />)}
             <Button variant="ghost" size="icon-sm" disabled={!i} aria-label={`Move “${items[n].text}” up`} onClick={() => move(i, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon-sm" disabled={i === order.length - 1} aria-label={`Move “${items[n].text}” down`} onClick={() => move(i, 1)}><ArrowDown /></Button>
           </Reorder.Item>
@@ -64,9 +64,9 @@ function Sort({ x, onDone }: Props) {
   return (
     <div className="grid gap-5">
       <ul className="grid gap-2">{items.map((it, i) => { const good = put[i] === it.bucket; return (
-        <li key={i} className={cn('flex flex-wrap items-center justify-between gap-3 border border-input bg-card p-3 pl-4', checked && (good ? 'border-mint' : 'border-dashed border-coral'))}>
+        <li key={i} className={cn('rounded-[20px] flex flex-wrap items-center justify-between gap-3 border border-input bg-card p-3 pl-4', checked && (good ? 'border-mint' : 'border-dashed border-coral'))}>
           <span className="flex items-center gap-2 leading-6">{checked && (good ? <Check aria-label="Right" className="size-4 shrink-0 text-mint" /> : <TriangleAlert aria-label="Look again" className="size-4 shrink-0 text-coral" />)}{it.text}</span>
-          <span role="group" aria-label={it.text} className="flex flex-wrap gap-1.5">{x.buckets!.map((b, k) => <button key={k} type="button" aria-pressed={put[i] === k} onClick={() => { setPut(p => p.map((v, n) => (n === i ? k : v))); setChecked(false); }} className={cn('min-h-10 border px-3 text-sm transition-colors pointer-coarse:min-h-11', put[i] === k ? 'border-lav bg-lav font-medium text-primary-foreground' : 'border-input hover:border-lav')}>{b}</button>)}</span>
+          <span role="group" aria-label={it.text} className="flex flex-wrap gap-1.5">{x.buckets!.map((b, k) => <button key={k} type="button" aria-pressed={put[i] === k} onClick={() => { setPut(p => p.map((v, n) => (n === i ? k : v))); setChecked(false); }} className={cn('rounded-lg min-h-10 border px-3 text-sm transition-colors pointer-coarse:min-h-11', put[i] === k ? 'border-lav bg-lav font-medium text-primary-foreground' : 'border-input hover:border-lav')}>{b}</button>)}</span>
         </li>
       ); })}</ul>
       <Result checked={checked} ok={!miss} why={x.why} bad={`${miss} to look at again.`} disabled={put.includes(null)} onCheck={() => { setChecked(true); if (!miss) onDone(); }} label="Check" />

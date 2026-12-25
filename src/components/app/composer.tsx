@@ -31,12 +31,12 @@ export function Composer({ examples }: { examples?: boolean }) {
     if (f.size > 50 << 20) return void toast.error('That file is over 50 MB.');
     if (await ensureUser()) read.mutate(f);
   };
-  if (reading) return <div className="border bg-card"><Waiting title="Reading your file" className="py-12"><p><b className="font-medium text-foreground">{reading}</b></p><p className="mt-1">Sarvam reads the pages, then Claude writes an overview. A long paper takes a minute or two.</p></Waiting></div>;
+  if (reading) return <div className="rounded-[20px] border bg-card"><Waiting title="Reading your file" className="py-12"><p><b className="font-medium text-foreground">{reading}</b></p><p className="mt-1">Sarvam reads the pages, then Claude writes an overview. A long paper takes a minute or two.</p></Waiting></div>;
   return (
     <div>
       <form id="goal" onSubmit={e => { e.preventDefault(); void start(goal); }}
         onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); }}
-        className={cn('relative scroll-mt-24 border border-input bg-card transition-colors focus-within:border-lav', over && 'border-gold')}>
+        className={cn('rounded-[20px] relative scroll-mt-24 border border-input bg-card transition-colors focus-within:border-lav', over && 'border-gold')}>
         {over && <div className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-2 bg-card text-gold"><UploadCloud className="size-8" />Drop to explain this file</div>}
         <label htmlFor="goalText" className="block px-5 pt-5 text-sm text-muted-foreground">I want to be able to</label>
         <textarea ref={box} id="goalText" rows={2} maxLength={1500} value={goal} onChange={e => setGoal(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void start(goal); } }}
@@ -49,7 +49,7 @@ export function Composer({ examples }: { examples?: boolean }) {
         </div>
       </form>
       <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><FileText className="size-4 shrink-0" />Type or speak in any Indian language. Files can have up to 100 pages.</p>
-      {examples && <div className="mt-10"><h2 className="mb-3 text-sm text-muted-foreground">Or start from one of these</h2><ul className="grid gap-3 sm:grid-cols-2">{EXAMPLES.map(({ icon: Icon, text }) => <li key={text}><button type="button" onClick={() => { setGoal(text); box.current?.focus(); }} className="flex h-full w-full items-start gap-3 border bg-card/60 p-4 text-left leading-6 transition-colors hover:border-lav hover:bg-accent/50"><Icon className="mt-0.5 size-5 shrink-0 text-lav" />{text}</button></li>)}</ul></div>}
+      {examples && <div className="mt-10"><h2 className="mb-3 text-sm text-muted-foreground">Or start from one of these</h2><ul className="grid gap-3 sm:grid-cols-2">{EXAMPLES.map(({ icon: Icon, text }) => <li key={text}><button type="button" onClick={() => { setGoal(text); box.current?.focus(); }} className="rounded-lg flex h-full w-full items-start gap-3 border bg-card/60 p-4 text-left leading-6 transition-colors hover:border-lav hover:bg-accent/50"><Icon className="mt-0.5 size-5 shrink-0 text-lav" />{text}</button></li>)}</ul></div>}
     </div>
   );
 }

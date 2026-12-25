@@ -1,11 +1,10 @@
 import { cn } from '@/lib/utils';
 
-/** A bar made of blocks. The number is always written next to it, so the colour is never the only signal. */
-export function Meter({ value, max, cells = 32, className, on = 'bg-lav', label }: { value: number; max: number; cells?: number; className?: string; on?: string; label?: string }) {
-  const lit = max ? Math.round((value / max) * cells) : 0;
+/** The number is always written next to it, so the colour is never the only signal. */
+export function Meter({ value, max, className, on = 'bg-lav', label }: { value: number; max: number; className?: string; on?: string; label?: string }) {
   return (
-    <div role="img" aria-label={label ?? `${value} of ${max}`} className={cn('flex h-2 gap-[2px]', className)}>
-      {Array.from({ length: cells }, (_, i) => <span key={i} className={cn('h-full flex-1', i < lit ? on : 'bg-input/50')} />)}
+    <div role="img" aria-label={label ?? `${value} of ${max}`} className={cn('h-2.5 overflow-hidden rounded-full bg-accent', className)}>
+      <div className={cn('h-full rounded-full transition-[width] duration-500', on)} style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
     </div>
   );
 }

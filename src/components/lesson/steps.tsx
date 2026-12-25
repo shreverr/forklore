@@ -8,8 +8,8 @@ import { Meter } from '@/components/art/meter';
 import { Twig } from '@/components/art/twig';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
-import { prepareLesson, saveSkills } from '@/lib/data';
-import { byIdea, nextGap, num, unmark } from '@/lib/logic';
+import { prepareLesson, saveMarks } from '@/lib/data';
+import { byIdea, num, unmark } from '@/lib/logic';
 import { queryClient } from '@/lib/query';
 import { ensureUser } from '@/lib/session';
 import { rows, supabase } from '@/lib/supabase';
@@ -26,7 +26,7 @@ export const STEPS: Record<StepId, { name: string; icon: LucideIcon; Body: React
   guess: { name: 'Guess', icon: Lightbulb, Body: Guess }, watch: { name: 'Watch', icon: CirclePlay, Body: Watch }, read: { name: 'Read', icon: BookOpen, Body: Read }, explore: { name: 'Explore', icon: SlidersHorizontal, Body: Explore },
   practise: { name: 'Practise', icon: Target, Body: Practise }, explain: { name: 'Explain', icon: MessageCircle, Body: Explain }, quiz: { name: 'Quiz', icon: Brain, Body: Quiz }, finish: { name: 'Finish', icon: Flag, Body: Finish },
 };
-const Title = ({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) => <header className="mb-8"><h1 data-title="" tabIndex={-1} className="font-pixel text-[clamp(28px,4.4vw,40px)] leading-[1.15] outline-none">{children}</h1>{sub && <p className="mt-3 text-lg leading-8 text-foreground/80">{sub}</p>}</header>;
+const Title = ({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) => <header className="mb-8"><h1 data-title="" tabIndex={-1} className="font-medium tracking-tight text-[clamp(28px,4.4vw,40px)] leading-[1.15] outline-none">{children}</h1>{sub && <p className="mt-3 text-lg leading-8 text-foreground/80">{sub}</p>}</header>;
 const Say = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => <p role="status" className="mt-5 flex gap-3 leading-7">{ok ? <Check className="mt-1 size-5 shrink-0 text-mint" /> : <Lightbulb className="mt-1 size-5 shrink-0 text-gold" />}<span>{children}</span></p>;
 
 function Guess() {
@@ -34,14 +34,14 @@ function Guess() {
   return (
     <>
       <Title sub={l.promise}>{l.title}</Title>
-      <Line id="guess" className="border border-violet bg-[#2c203c] p-5 sm:p-7">
+      <Line id="guess" className="rounded-[20px] bg-muted p-5 sm:p-7">
         <p className="mb-2 flex items-center gap-2 text-sm text-gold"><Lightbulb className="size-4" />Guess before you learn it</p>
         <h2 className="mb-5 text-xl leading-8 font-medium">{l.predict.q}</h2>
         <Options options={l.predict.options} value={guess} right={guess == null ? undefined : l.predict.right} onPick={i => { patchS({ guess: i }); done('guess'); }} />
         {guess != null && <Say ok={guess === l.predict.right}>{guess === l.predict.right ? 'Good guess. ' : 'Not this time. Guessing first still helps. '}{l.predict.reveal}</Say>}
       </Line>
-      <h2 className="mt-12 mb-4 font-pixel text-xl">Words to know</h2>
-      <dl className="grid gap-px border bg-border sm:grid-cols-2">{l.terms.map((t, i) => <Line key={i} id={`term-${i}`} className="bg-card p-5"><dt className="font-medium text-lav">{t.word}{d.terms[i].word !== t.word && <span className="font-normal text-muted-foreground"> ({d.terms[i].word})</span>}</dt><dd className="mt-1.5 leading-7">{t.meaning}</dd></Line>)}</dl>
+      <h2 className="mt-12 mb-4 font-medium tracking-tight text-xl">Words to know</h2>
+      <dl className="rounded-lg grid gap-px border bg-border sm:grid-cols-2">{l.terms.map((t, i) => <Line key={i} id={`term-${i}`} className="bg-card p-5"><dt className="font-medium text-lav">{t.word}{d.terms[i].word !== t.word && <span className="font-normal text-muted-foreground"> ({d.terms[i].word})</span>}</dt><dd className="mt-1.5 leading-7">{t.meaning}</dd></Line>)}</dl>
     </>
   );
 }
@@ -71,7 +71,7 @@ function Explore() { const x = useL(useLessonState(s => s.data.explore))!; retur
 function Practise() {
   const raw = useLessonState(s => s.data.practise), pr = useL(raw), was = useLessonState(s => !!s.S.done?.practise), [ok, setOk] = useState({ faded: was || !raw.faded.steps.some(s => s.blank), alone: was || !raw.alone });
   const pass = (k: 'faded' | 'alone') => { const now = { ...ok, [k]: true }; setOk(now); if (now.faded && now.alone) done('practise'); };
-  const Box = ({ n, icon: Icon, name, fin, id, children }: { n: string; icon: LucideIcon; name: string; fin?: boolean; id: string; children: React.ReactNode }) => <Line id={id} className="border bg-card p-5 sm:p-7"><p className={cn('mb-3 flex items-center gap-2 text-sm', fin ? 'text-mint' : 'text-lav')}>{fin ? <CircleCheck className="size-4" /> : <Icon className="size-4" />}<span className="sr-only">{n}</span>{name}</p>{children}</Line>;
+  const Box = ({ n, icon: Icon, name, fin, id, children }: { n: string; icon: LucideIcon; name: string; fin?: boolean; id: string; children: React.ReactNode }) => <Line id={id} className="rounded-[20px] border bg-card p-5 sm:p-7"><p className={cn('mb-3 flex items-center gap-2 text-sm', fin ? 'text-mint' : 'text-lav')}>{fin ? <CircleCheck className="size-4" /> : <Icon className="size-4" />}<span className="sr-only">{n}</span>{name}</p>{children}</Line>;
   return (
     <>
       <Title>Practise</Title>
@@ -120,12 +120,12 @@ function Explain() {
     <>
       <Title sub={x.prompt}>Explain it back</Title>
       <form onSubmit={async e => { e.preventDefault(); if (mine.trim().length < 20) return setSay('Write a sentence or two first. A rough answer is fine.'); setSay(''); if (await ensureUser()) check.mutate(); }}>
-        <div className="border border-input bg-card focus-within:border-lav"><textarea aria-label="Your explanation" value={mine} onChange={e => patchS({ mine: e.target.value })} maxLength={4000} rows={6} placeholder="From memory, in any language" className="field-sizing-content block min-h-44 w-full resize-none bg-transparent p-5 text-lg leading-8 outline-none placeholder:text-muted-foreground/70" />
+        <div className="rounded-[20px] border border-input bg-card focus-within:border-lav"><textarea aria-label="Your explanation" value={mine} onChange={e => patchS({ mine: e.target.value })} maxLength={4000} rows={6} placeholder="From memory, in any language" className="field-sizing-content block min-h-44 w-full resize-none bg-transparent p-5 text-lg leading-8 outline-none placeholder:text-muted-foreground/70" />
           <div className="flex items-center justify-between border-t p-3"><Mic1 label="Speak" onText={t => patchS({ mine: mine ? `${mine} ${t}` : t })} /><Button type="submit" busy={check.isPending}>{check.isPending ? 'Reading' : 'Check my explanation'}</Button></div></div>
         {say && <Say ok={false}>{say}</Say>}
       </form>
-      {parts && <div role="status" className="mt-6 grid gap-px border bg-border">{parts.map(p => <div key={p.k} className="flex gap-4 bg-card p-5"><p.icon className={cn('mt-1 size-5 shrink-0', p.ink)} /><div><h2 className="font-medium">{p.k}</h2><p className="mt-1 leading-7">{p.v}</p></div></div>)}<p className="bg-card px-5 py-3 text-xs text-muted-foreground">Feedback from Claude. It can be wrong.</p></div>}
-      {check.error && <div role="alert" className="mt-6 border p-5"><p>{check.error.message} Compare your answer with these points:</p><ul className="mt-3 grid gap-2">{x.points.map(p => <li key={p} className="flex gap-3 leading-7"><Check className="mt-1.5 size-4 shrink-0 text-lav" />{p}</li>)}</ul></div>}
+      {parts && <div role="status" className="rounded-lg mt-6 grid gap-px border bg-border">{parts.map(p => <div key={p.k} className="flex gap-4 bg-card p-5"><p.icon className={cn('mt-1 size-5 shrink-0', p.ink)} /><div><h2 className="font-medium">{p.k}</h2><p className="mt-1 leading-7">{p.v}</p></div></div>)}<p className="bg-card px-5 py-3 text-xs text-muted-foreground">Feedback from Claude. It can be wrong.</p></div>}
+      {check.error && <div role="alert" className="rounded-[20px] mt-6 border p-5"><p>{check.error.message} Compare your answer with these points:</p><ul className="mt-3 grid gap-2">{x.points.map(p => <li key={p} className="flex gap-3 leading-7"><Check className="mt-1.5 size-4 shrink-0 text-lav" />{p}</li>)}</ul></div>}
     </>
   );
 }
@@ -135,9 +135,7 @@ async function finish(marks: QuizMark[]) {
   const s = lesson.get()!; patchS({ quiz: marks, done: { ...s.S.done, quiz: 1, finish: 1 } });
   if (s.demo) return;
   const { course, data, key } = s;
-  await saveSkills(course.id, marks);
-  const items = byIdea(marks).map(m => { const gap = nextGap(null, m.ok && !m.hints, m.sure); return { course_id: course.id, idea: m.idea, item: data.quiz[m.at], gap_days: gap, due_at: new Date(Date.now() + gap * 864e5).toISOString() }; });
-  await rows(supabase.from('reviews').upsert(items, { onConflict: 'course_id,idea' }));
+  await saveMarks(course.id, marks, data.quiz);
   await rows(supabase.from('lessons').update({ state: lesson.get()?.S ?? s.S }).eq('id', s.id));
   await Promise.all([queryClient.invalidateQueries({ queryKey: ['due'] }), queryClient.invalidateQueries({ queryKey: ['progress'] })]);
   const next = course.syllabus[course.syllabus.findIndex(x => x.id === key) + 1]; if (next) prepareLesson(course.id, next.id);   // written now, so it opens without a wait
@@ -148,13 +146,13 @@ function Quiz() {
   const next = (m: Mark) => { const all = [...marks, { idea: quiz[i].idea, ...m }]; if (all.length < quiz.length) return setMarks(all); save.mutate(all); goStep('finish'); };
   if (on) return (
     <div className="[--dock:0px] [--room:calc(100dvh-148px)]">
-      <div className="mb-6 flex items-center gap-4 lg:mb-10"><Meter value={i + 1} max={quiz.length} cells={quiz.length} className="flex-1" label={`Question ${i + 1} of ${quiz.length}`} /><span className="font-mono text-sm text-muted-foreground">{i + 1}/{quiz.length}</span></div>
+      <div className="mb-6 flex items-center gap-4 lg:mb-10"><Meter value={i + 1} max={quiz.length} className="flex-1" label={`Question ${i + 1} of ${quiz.length}`} /><span className="font-mono text-sm text-muted-foreground">{i + 1}/{quiz.length}</span></div>
       <Question key={i} item={quiz[i]} last={i === quiz.length - 1} onDone={next} />
     </div>
   );
   return (
-    <div className="grid justify-items-center gap-6 border border-violet bg-[#2c203c] px-6 py-14 text-center sm:py-20">
-      <Twig className="h-16 w-auto" /><h1 data-title="" tabIndex={-1} className="font-pixel text-[clamp(28px,4.4vw,40px)] leading-tight outline-none">{quiz.length} questions, from memory</h1>
+    <div className="grid justify-items-center gap-6 rounded-[20px] bg-muted px-6 py-14 text-center sm:py-20">
+      <Twig className="h-16 w-auto" /><h1 data-title="" tabIndex={-1} className="font-medium tracking-tight text-[clamp(28px,4.4vw,40px)] leading-tight outline-none">{quiz.length} questions, from memory</h1>
       <ul className="grid gap-3 text-left leading-7"><li className="flex gap-3"><EyeOff className="mt-1 size-5 shrink-0 text-gold" />The lesson closes while you answer.</li><li className="flex gap-3"><Lightbulb className="mt-1 size-5 shrink-0 text-gold" />Hints are there if you are stuck.</li><li className="flex gap-3"><Wrench className="mt-1 size-5 shrink-0 text-gold" />A miss gets a new explanation and a new question.</li></ul>
       <Button variant="gold" size="lg" onClick={() => { setMarks([]); startQuiz(); }}>{past ? 'Take it again' : 'Start the quiz'}</Button>
     </div>
@@ -169,14 +167,14 @@ function Finish() {
   if (!m) return <><Title sub="Take the quiz to see which ideas are solid.">Almost there</Title></>;
   return (
     <>
-      <div className="mb-10 flex items-center gap-6 border border-violet bg-[#2c203c] p-6 sm:p-8"><Twig className="h-20 w-auto animate-hop max-sm:h-14" /><div><h1 data-title="" tabIndex={-1} className="font-pixel text-[clamp(28px,4.4vw,42px)] leading-tight outline-none">{right} of {m.length} first time</h1><Meter value={right} max={m.length} cells={m.length} on="bg-mint" className="mt-4 w-48 max-w-full" /></div></div>
-      <section><h2 className="mb-3 font-pixel text-xl">Your ideas</h2>
+      <div className="mb-10 flex items-center gap-6 rounded-[20px] bg-muted p-6 sm:p-8"><Twig className="h-20 w-auto animate-hop max-sm:h-14" /><div><h1 data-title="" tabIndex={-1} className="font-medium tracking-tight text-[clamp(28px,4.4vw,42px)] leading-tight outline-none">{right} of {m.length} first time</h1><Meter value={right} max={m.length} on="bg-mint" className="mt-4 w-48 max-w-full" /></div></div>
+      <section><h2 className="mb-3 font-medium tracking-tight text-xl">Your ideas</h2>
         <ul className="divide-y border-y">{order.map((x, i) => { const solid = x.ok && x.sure && !x.hints; return <li key={x.idea} className="flex gap-4 py-4">{solid ? <CircleCheck className="mt-1 size-5 shrink-0 text-mint" /> : <CircleDot className="mt-1 size-5 shrink-0 text-gold" />}<span className="min-w-0 flex-1 leading-7">{names[i]}{x.sure && !x.ok && <span className="block text-sm leading-6 text-muted-foreground">You were sure and missed it. That is the most useful mistake to find.</span>}</span><span className={cn('shrink-0 text-sm leading-7', solid ? 'text-mint' : 'text-gold')}>{word(x)}</span></li>; })}</ul>
         <p className="mt-5 flex gap-3 leading-7"><CalendarClock className="mt-1 size-5 shrink-0 text-lav" />{s.demo ? 'In your own course, these come back for review just before you would forget them.' : `The first review is on ${day(Date.now() + (soon ? 1 : 3) * 864e5, lang)}.`}</p>
       </section>
-      <section className="mt-10"><h2 className="mb-3 font-pixel text-xl">What you can do now</h2><ul className="grid gap-2.5">{can.map(x => <li key={x} className="flex gap-3 leading-7"><Check className="mt-1 size-5 shrink-0 text-mint" />{x}</li>)}</ul></section>
-      {!!saved.length && <section className="mt-10"><h2 className="mb-3 font-pixel text-xl">Saved for later</h2><div className="flex flex-wrap gap-2">{saved.map(([id], i) => <Button key={id} variant="secondary" size="sm" onClick={() => openPath(id)}><GitFork className="text-gold" />{savedNames[i]}</Button>)}</div></section>}
-      {!s.demo && next && <section className="mt-10"><h2 className="mb-3 font-pixel text-xl">Up next</h2><Link href={`/lesson/${s.course.id}/${encodeURIComponent(next.id)}`} className="flex items-center gap-4 border bg-card p-5 transition-colors hover:border-lav hover:bg-accent/40"><span className="min-w-0 flex-1"><span className="block text-lg leading-7 font-medium">{nextTitle}</span><span className="text-sm text-muted-foreground">{next.minutes || 20} min</span></span><ArrowRight className="size-5 shrink-0" /></Link><Link href={`/course/${s.course.id}`} className="mt-3 inline-flex min-h-11 items-center text-lav underline-offset-4 hover:underline">See the whole course</Link></section>}
+      <section className="mt-10"><h2 className="mb-3 font-medium tracking-tight text-xl">What you can do now</h2><ul className="grid gap-2.5">{can.map(x => <li key={x} className="flex gap-3 leading-7"><Check className="mt-1 size-5 shrink-0 text-mint" />{x}</li>)}</ul></section>
+      {!!saved.length && <section className="mt-10"><h2 className="mb-3 font-medium tracking-tight text-xl">Saved for later</h2><div className="flex flex-wrap gap-2">{saved.map(([id], i) => <Button key={id} variant="secondary" size="sm" onClick={() => openPath(id)}><GitFork className="text-gold" />{savedNames[i]}</Button>)}</div></section>}
+      {!s.demo && next && <section className="mt-10"><h2 className="mb-3 font-medium tracking-tight text-xl">Up next</h2><Link href={`/lesson/${s.course.id}/${encodeURIComponent(next.id)}`} className="rounded-[20px] flex items-center gap-4 border bg-card p-5 transition-colors hover:border-lav hover:bg-accent/40"><span className="min-w-0 flex-1"><span className="block text-lg leading-7 font-medium">{nextTitle}</span><span className="text-sm text-muted-foreground">{next.minutes || 20} min</span></span><ArrowRight className="size-5 shrink-0" /></Link><Link href={`/course/${s.course.id}`} className="mt-3 inline-flex min-h-11 items-center text-lav underline-offset-4 hover:underline">See the whole course</Link></section>}
     </>
   );
 }

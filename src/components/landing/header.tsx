@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Logo } from '@/components/art/twig';
 import { Button } from '@/components/ui/button';
 
-const LINKS = [['#gap', 'Only the gap'], ['#fork', 'Forks'], ['#lesson', 'Inside a lesson'], ['#faq', 'FAQ']];
+const LINKS = [['#how', 'How it works'], ['#gap', 'Only the gap'], ['#faq', 'Questions']];
 
 export function Header() {
   const [open, setOpen] = useState(false);

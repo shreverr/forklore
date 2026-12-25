@@ -2,37 +2,36 @@
 @import "tw-animate-css";
 
 :root {
-  color-scheme: dark;
-  --background: #1b161e;
-  --foreground: #f4eadf;
-  --card: #251e2b;
-  --card-foreground: #f4eadf;
-  --popover: #2d2434;
-  --popover-foreground: #f4eadf;
-  --primary: #f4eadf;
-  --primary-foreground: #221a26;
-  --secondary: #33293c;
-  --secondary-foreground: #f4eadf;
-  --muted: #2d2434;
-  --muted-foreground: #b8a9c4;
-  --accent: #3a2e46;
-  --accent-foreground: #f4eadf;
-  --destructive: #ff9a8a;
-  --border: #43364f;
-  --input: #55465f;
-  --ring: #c6abff;
-  --radius: 0.5rem;
-  --lav: #c6abff;
-  --violet: #8a63d2;
-  --gold: #ffd166;
-  --mint: #8fe6b6;
-  --coral: #ff9a8a;
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #26215c;
+  --card: #ffffff;
+  --card-foreground: #26215c;
+  --popover: #ffffff;
+  --popover-foreground: #26215c;
+  --primary: #534ab7;
+  --primary-foreground: #ffffff;
+  --secondary: #eeedfe;
+  --secondary-foreground: #26215c;
+  --muted: #eeedfe;
+  --muted-foreground: #5f5a94;
+  --accent: #dddbfb;
+  --accent-foreground: #26215c;
+  --destructive: #993c1d;
+  --border: #cecbf6;
+  --input: #cecbf6;
+  --ring: #534ab7;
+  --radius: 0.75rem;
+  --lav: #7f77dd;
+  --violet: #534ab7;
+  --gold: #ef9f27;
+  --mint: #1d9e75;
+  --coral: #d85a30;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), 'Noto Sans', system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-pixel: var(--font-geist-pixel-square), var(--font-geist-sans), 'Noto Sans', system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -56,15 +55,18 @@
   --color-gold: var(--gold);
   --color-mint: var(--mint);
   --color-coral: var(--coral);
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
-  --animate-blink: blink 1.1s steps(2) infinite;
-  --animate-hop: hop 1.6s steps(4) infinite;
+  /* The bright colours are for shapes. Text in the same colour is darker, so it can be read on white. */
+  --text-color-gold: #854f0b;
+  --text-color-mint: #0f6e56;
+  --text-color-coral: #993c1d;
+  --text-color-lav: #534ab7;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --animate-hop: hop 1.6s ease-in-out infinite;
   --animate-march: march 34s linear infinite;
   --animate-build: build 1.2s steps(1) infinite;
-  @keyframes blink { 50% { opacity: 0.25; } }
   @keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
   @keyframes march { to { transform: translateX(-50%); } }
   @keyframes build { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
@@ -78,37 +80,14 @@
   p { text-wrap: pretty; }
   button:not(:disabled), [role='button'], summary, label:has(input) { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-  ::selection { background: var(--gold); color: #221a26; }
-  input[type='range'] { appearance: none; height: 24px; background: transparent; cursor: pointer; }
-  input[type='range']::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(to right, var(--lav) var(--fill, 0%), var(--input) var(--fill, 0%)); }
-  input[type='range']::-moz-range-track { height: 6px; background: linear-gradient(to right, var(--lav) var(--fill, 0%), var(--input) var(--fill, 0%)); }
-  input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 20px; margin-top: -7px; background: var(--foreground); box-shadow: 0 3px 0 var(--violet); }
-  input[type='range']::-moz-range-thumb { width: 16px; height: 20px; border: 0; border-radius: 0; background: var(--foreground); box-shadow: 0 3px 0 var(--violet); }
+  ::selection { background: #fac775; color: var(--foreground); }
+  input[type='range'] { appearance: none; height: 32px; background: transparent; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--lav) var(--fill, 0%), var(--accent) var(--fill, 0%)); }
+  input[type='range']::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--lav) var(--fill, 0%), var(--accent) var(--fill, 0%)); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: var(--coral); }
+  input[type='range']::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--coral); }
 }
 
-@utility notch {
-  --n: 4px;
-  clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
-}
-/* Two notched slabs behind the label. The label itself is not clipped, so focus rings stay whole. */
-@utility slab {
-  position: relative;
-  isolation: isolate;
-  &::before, &::after {
-    --n: 4px;
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--slab, var(--primary));
-    clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
-  }
-  &::before { transform: translateY(4px); background: var(--under, var(--violet)); }
-}
-@utility dots {
-  background-image: radial-gradient(color-mix(in srgb, var(--lav) 16%, transparent) 1px, transparent 1px);
-  background-size: 8px 8px;
-}
 @utility tray { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 
 @media (prefers-reduced-motion: reduce) {

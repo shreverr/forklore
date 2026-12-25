@@ -91,10 +91,10 @@ export function Video() {
   const { voice, captions, rate } = useSelector(prefs), l = p.lines[i], ch = chapters[l.ch];
   return (
     <figure ref={box} aria-label="Video lesson" data-line="video" className="max-sm:-mx-5">
-      <div className={cn('flex flex-col border bg-card max-sm:border-x-0', full && 'fixed inset-0 z-[35] border-0', full && panel && 'lg:right-[420px]')}>
+      <div className={cn('rounded-[20px] flex flex-col border bg-card max-sm:border-x-0', full && 'fixed inset-0 z-[35] border-0', full && panel && 'lg:right-[420px]')}>
         <div className="relative flex flex-1 flex-col">
           {/* Clicking the picture plays and pauses. A click that only closes a pop-up does not. */}
-          <div className="dots relative flex min-h-[clamp(250px,calc(100dvh-440px),520px)] flex-1 cursor-pointer flex-col overflow-hidden sm:min-h-[clamp(280px,calc(100dvh-400px),540px)]"
+          <div className="relative flex min-h-[clamp(250px,calc(100dvh-440px),520px)] flex-1 cursor-pointer flex-col overflow-hidden sm:min-h-[clamp(280px,calc(100dvh-400px),540px)]"
             onPointerDownCapture={() => { asking.current = !!lesson.get()?.peek; }} onClick={e => { if (!asking.current && ended == null && !(e.target as HTMLElement).closest('button')) tap(); }}>
             <Scene key={`scene${l.ch}`} ch={ch} line={l.b} say={l.say} playing={on} />
             {flash > 0 && started && ended == null && <span key={flash} aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 m-auto grid size-20 animate-out place-items-center bg-background/80 fill-mode-forwards fade-out-0 zoom-out-125 duration-500 motion-reduce:hidden">{on ? <Play className="size-9 fill-current" /> : <Pause className="size-9 fill-current" />}</span>}
@@ -129,8 +129,8 @@ export function Video() {
 function Poster({ p, chapters }: { p: Player; chapters: Chapter[] }) {
   const title = useL(useLessonState(s => s.data.title)), min = Math.max(1, Math.round(p.store.get().total / 60));
   return (
-    <div onClick={p.play} className="dots absolute inset-0 z-20 grid cursor-pointer content-center justify-items-center gap-5 bg-card px-6 py-6 text-center">
-      <p className="font-pixel text-[clamp(22px,3.4vw,34px)] leading-tight text-balance">{title}</p>
+    <div onClick={p.play} className="absolute inset-0 z-20 grid cursor-pointer content-center justify-items-center gap-5 bg-card px-6 py-6 text-center">
+      <p className="font-medium tracking-tight text-[clamp(22px,3.4vw,34px)] leading-tight text-balance">{title}</p>
       <p className="text-muted-foreground">About {min} {min === 1 ? 'minute' : 'minutes'}, in {chapters.length} short parts</p>
       <Button variant="gold" size="lg" onClick={e => { e.stopPropagation(); p.play(); }}><Play className="size-5 fill-current" />Play</Button>
       <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><GitFork className="size-4 shrink-0 text-gold" />Lost? Click any box in the drawing to ask about it.</p>
@@ -164,7 +164,7 @@ function Seek({ p, chapters }: { p: Player; chapters: Chapter[] }) {
         {chapters.map((c, k) => { const from = starts[k], len = (starts[k + 1] ?? total) - from; return <span key={k} className="relative h-full border-r-[3px] border-card bg-input last:border-r-0" style={{ width: `${(len / total) * 100}%` }}><span className="absolute inset-0 origin-left bg-lav" style={{ transform: `scaleX(${Math.max(0, Math.min(1, (sec - from) / len))})` }} />{c.question && <span className="absolute inset-y-0 right-0 w-1.5 bg-gold" />}</span>; })}
       </div>
       <span aria-hidden="true" className="pointer-events-none absolute top-1/2 h-5 w-3.5 -translate-1/2 bg-foreground shadow-[0_3px_0_var(--violet)] outline-offset-4 outline-ring peer-focus-visible:outline-2" style={{ left: `${(sec / total) * 100}%` }} />
-      {at != null && <span aria-hidden="true" className="pointer-events-none absolute bottom-full z-20 mb-1 flex max-w-60 -translate-x-1/2 gap-2 border border-input bg-popover px-2.5 py-1 text-xs whitespace-nowrap" style={{ left: `clamp(80px, ${(at / total) * 100}%, calc(100% - 80px))` }}><span className="font-mono text-gold">{mmss(at)}</span><span className="truncate">{chapters[Math.max(0, starts.findLastIndex(s => s <= at))].title}</span></span>}
+      {at != null && <span aria-hidden="true" className="rounded-lg pointer-events-none absolute bottom-full z-20 mb-1 flex max-w-60 -translate-x-1/2 gap-2 border border-input bg-popover px-2.5 py-1 text-xs whitespace-nowrap" style={{ left: `clamp(80px, ${(at / total) * 100}%, calc(100% - 80px))` }}><span className="font-mono text-gold">{mmss(at)}</span><span className="truncate">{chapters[Math.max(0, starts.findLastIndex(s => s <= at))].title}</span></span>}
     </div>
   );
 }
@@ -182,7 +182,7 @@ function Between({ p, ch, chapters, leave }: { p: Player; ch: number; chapters: 
   return (
     <div className="absolute inset-0 z-20 overflow-y-auto bg-card p-5 sm:p-8">
       <div className="mx-auto flex min-h-full max-w-xl flex-col justify-center gap-4">
-        {q ? <><p className="flex items-center gap-2 text-sm text-gold"><CircleHelp className="size-4" />Quick check</p><p className="text-lg leading-7 font-medium">{q.q}</p><Options options={q.options} value={pick} right={pick == null ? undefined : q.right} onPick={setPick} />{pick != null && <p role="status" className="leading-7"><b className={pick === q.right ? 'text-mint' : 'text-gold'}>{pick === q.right ? 'Right.' : 'Not quite.'}</b> {q.why}</p>}</> : <p className="font-pixel text-2xl">That is the whole video</p>}
+        {q ? <><p className="flex items-center gap-2 text-sm text-gold"><CircleHelp className="size-4" />Quick check</p><p className="text-lg leading-7 font-medium">{q.q}</p><Options options={q.options} value={pick} right={pick == null ? undefined : q.right} onPick={setPick} />{pick != null && <p role="status" className="leading-7"><b className={pick === q.right ? 'text-mint' : 'text-gold'}>{pick === q.right ? 'Right.' : 'Not quite.'}</b> {q.why}</p>}</> : <p className="font-medium tracking-tight text-2xl">That is the whole video</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1"><Button variant="ghost" className="-ml-3 px-3" onClick={() => p.again(ch)}><RotateCcw />Watch this part again</Button><Button variant={q && pick == null ? 'outline' : 'gold'} onClick={() => (last ? leave() : p.onward(ch))}>{last ? <><BookOpen />Read it next</> : <>{q && pick == null ? 'Skip' : 'Next part'}<ArrowRight /></>}</Button></div>
       </div>
     </div>

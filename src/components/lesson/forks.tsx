@@ -28,7 +28,7 @@ export function Peek() {
   return (
     <Popover open={!!p} onOpenChange={o => { if (!o) closePeek(); }}>
       <PopoverAnchor virtualRef={anchor} />
-      <PopoverContent align="start" sideOffset={10} collisionPadding={16} className="w-[min(360px,calc(100vw-32px))] rounded-md border-input p-5 shadow-[0_6px_0_#120e15]">{p && <PeekBody key={p.text + p.line} p={p} />}</PopoverContent>
+      <PopoverContent align="start" sideOffset={10} collisionPadding={16} className="w-[min(360px,calc(100vw-32px))] rounded-md border-input p-5 shadow-xl">{p && <PeekBody key={p.text + p.line} p={p} />}</PopoverContent>
     </Popover>
   );
 }
@@ -113,7 +113,7 @@ function ForkView({ trail }: { trail: string[] }) {
         {raw === st?.live && <div className="mt-2"><Live who="Claude" /></div>}
         {st?.status === 'finished' && pick == null && <p className="mt-2 flex items-center gap-1.5 text-sm text-mint"><CircleCheck className="size-4" />You finished this one before</p>}
       </div>
-      {trail.length >= 3 && <div className="flex items-center gap-3 border border-gold/50 bg-gold/10 p-3.5 text-[15px] leading-6"><MapIcon className="size-5 shrink-0 text-gold" /><span className="flex-1">You are {trail.length} levels deep. It is fine to save this and go back.</span></div>}
+      {trail.length >= 3 && <div className="rounded-lg flex items-center gap-3 border border-gold/50 bg-gold/10 p-3.5 text-[15px] leading-6"><MapIcon className="size-5 shrink-0 text-gold" /><span className="flex-1">You are {trail.length} levels deep. It is fine to save this and go back.</span></div>}
       <div className="grid gap-4">{f.body.map((b, i) => <p key={i} className="text-[17px] leading-8"><Marked text={b} /></p>)}</div>
       <section className="border-t pt-6"><h3 className="mb-4 leading-7 font-medium">{f.q}</h3><Options keys={false} options={f.options} value={pick} right={pick == null ? undefined : f.right} onPick={answer} />{pick != null && <p role="status" className="mt-4 leading-7"><b className={pick === f.right ? 'text-mint' : 'text-gold'}>{pick === f.right ? 'Right.' : 'Not quite.'}</b> {f.why}</p>}</section>
       <Ask passage={plain.join(' ')} upload_id={course.upload_id} />
@@ -151,7 +151,7 @@ function MapView() {
     ); })}</ul>
   ); };
   return (
-    <Frame head={<h2 className="flex items-center gap-2 font-pixel text-lg"><MapIcon className="size-5 text-gold" />Fork map</h2>} foot={<><Back />{!!trail.length && <Button variant="ghost" onClick={() => jump(trail.length - 1)}><ArrowLeft />Last fork</Button>}</>}>
+    <Frame head={<h2 className="flex items-center gap-2 font-medium tracking-tight text-lg"><MapIcon className="size-5 text-gold" />Fork map</h2>} foot={<><Back />{!!trail.length && <Button variant="ghost" onClick={() => jump(trail.length - 1)}><ArrowLeft />Last fork</Button>}</>}>
       {tree(null) || <div className="grid justify-items-center gap-3 py-12 text-center text-muted-foreground"><GitFork className="size-8 text-gold" /><p className="max-w-60 leading-7">Nothing here yet. Click a dotted word, or select any words in the lesson.</p></div>}
     </Frame>
   );
@@ -163,8 +163,8 @@ function PageView({ page, quote }: { page: number; quote?: string }) {
   const upload = useLessonState(s => s.course.upload_id), q = usePages(upload, true), t = strip(q.data?.[page - 1] ?? ''), words = quote?.match(/[\p{L}\p{M}\p{N}]+/gu), hit = words && t.match(new RegExp(words.join('[^\\p{L}\\p{M}\\p{N}]+'), 'iu')), mark = useRef<HTMLElement>(null);
   useEffect(() => { mark.current?.scrollIntoView({ block: 'center' }); }, [page, t]);
   return (
-    <Frame head={<h2 className="font-pixel text-lg">Page {page}</h2>} foot={<><Back /><span className="ml-auto flex"><Button variant="ghost" size="icon" aria-label="Page before" disabled={page < 2} onClick={() => openPage(page - 1, quote)}><ArrowLeft /></Button><Button variant="ghost" size="icon" aria-label="Page after" disabled={page >= (q.data?.length ?? 0)} onClick={() => openPage(page + 1, quote)}><ArrowLeft className="rotate-180" /></Button></span></>}>
-      {q.isPending ? <Loader2 className="size-5 animate-spin" /> : q.error ? <p role="alert">{q.error.message}</p> : <p className="leading-8 whitespace-pre-wrap">{hit ? <>{t.slice(0, hit.index)}<mark ref={mark} className="bg-gold px-0.5 text-primary-foreground">{hit[0]}</mark>{t.slice(hit.index! + hit[0].length)}</> : t || 'This page could not be read.'}</p>}
+    <Frame head={<h2 className="font-medium tracking-tight text-lg">Page {page}</h2>} foot={<><Back /><span className="ml-auto flex"><Button variant="ghost" size="icon" aria-label="Page before" disabled={page < 2} onClick={() => openPage(page - 1, quote)}><ArrowLeft /></Button><Button variant="ghost" size="icon" aria-label="Page after" disabled={page >= (q.data?.length ?? 0)} onClick={() => openPage(page + 1, quote)}><ArrowLeft className="rotate-180" /></Button></span></>}>
+      {q.isPending ? <Loader2 className="size-5 animate-spin" /> : q.error ? <p role="alert">{q.error.message}</p> : <p className="leading-8 whitespace-pre-wrap">{hit ? <>{t.slice(0, hit.index)}<mark ref={mark} className="rounded bg-[#fac775] px-0.5">{hit[0]}</mark>{t.slice(hit.index! + hit[0].length)}</> : t || 'This page could not be read.'}</p>}
     </Frame>
   );
 }

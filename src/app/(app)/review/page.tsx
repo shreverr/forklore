@@ -29,7 +29,7 @@ export default function ReviewPage() {
   if (!r) return (
     <div className="mx-auto grid max-w-md justify-items-center gap-5 py-14 text-center">
       <Twig className={`h-20 w-auto ${list.length ? 'animate-hop' : ''}`} />
-      <h1 className="font-pixel text-3xl">{list.length ? `You recalled ${good} of ${list.length}` : 'Nothing is due'}</h1>
+      <h1 className="font-medium tracking-tight text-3xl">{list.length ? `You recalled ${good} of ${list.length}` : 'Nothing is due'}</h1>
       <p className="flex items-center gap-2 leading-7 text-muted-foreground">{upcoming ? <><CalendarClock className="size-5 shrink-0" />Next review: {day(upcoming, lang)}</> : 'Finish a lesson quiz and its ideas will come back here.'}</p>
       <Button asChild><Link href="/home">Go home<ArrowRight /></Link></Button>
     </div>
@@ -44,7 +44,7 @@ export default function ReviewPage() {
   };
   return (
     <div className="mx-auto max-w-2xl [--dock:calc(56px+max(12px,env(safe-area-inset-bottom)))] [--room:calc(100dvh-250px)] max-lg:-mb-14">
-      <div className="mb-3 flex items-center gap-4"><Meter value={i + 1} max={list.length} cells={list.length} className="flex-1" label={`Review ${i + 1} of ${list.length}`} /><span className="font-mono text-sm text-muted-foreground">{i + 1}/{list.length}</span></div>
+      <div className="mb-3 flex items-center gap-4"><Meter value={i + 1} max={list.length} className="flex-1" label={`Review ${i + 1} of ${list.length}`} /><span className="font-mono text-sm text-muted-foreground">{i + 1}/{list.length}</span></div>
       <p className="mb-8 flex items-center gap-2 text-sm text-muted-foreground"><Brain className="size-4 text-gold" />{r.courses.title}</p>
       {/* The two versions take turns, so the answer is recalled and not recognised. */}
       <Question key={r.id} item={r.history.length % 2 === 0 && r.item.alt ? otherVersion(r.item) : r.item} last={i === list.length - 1} onDone={m => void answer(m)} />

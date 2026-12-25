@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { PDFDocument } from 'pdf-lib';
+import { isPending, type Doc } from '@/lib/interactive';
 import type { Lesson } from '@/lib/schemas';
 import { fakeSarvam, seen } from './fakes/sarvam';
 
@@ -38,11 +39,13 @@ test('no session, no service', async () => {
 test('a lesson is checked, stored once, and private to its owner', async () => {
   const a = await person(), b = await person(), c = await course(a), ask = () => post(a, 'lesson', { course_id: c.id, key: 'compound' }).then(r => r.json());
   const [one, two] = await Promise.all([ask(), ask()]); assert.equal(one.id, two.id, 'two requests share one job');
-  const l = one.data as Lesson;
-  assert.deepEqual(l.quiz.map(q => q.idea), ['Compounding', 'Rate', 'Principal', 'Time'], 'the disputed answer key is dropped');
-  assert.equal(l.explore!.outputs!.length, 1, 'unsafe formula dropped'); assert.equal(l.sources!.length, 1, 'javascript: link dropped');
-  assert.ok(l.read.at(-1)!.text.endsWith('better rate.'), 'mark without a fork becomes plain text'); assert.ok(l.read[0].text.includes('{rate|rate}'));
-  assert.ok(l.video[0].scene.edges!.every(e => e.to !== 'zzz') && !l.video[0].lines[2].show.includes('ghost'));
+  const d1 = one.data as Doc, kinds = (d: Doc) => d.blocks.map(b => b.kind);
+  assert.deepEqual(d1.blocks.flatMap(b => (b.kind === 'quiz' ? [b.idea] : [])), ['Compounding'], 'the disputed answer key is dropped'); assert.equal(d1.sources!.length, 1, 'javascript: link dropped');
+  assert.ok(d1.blocks.some(isPending), 'the text arrives before the interactives are built');
+  await a.c.from('lessons').update({ state: { open: 2 } }).eq('id', one.id);
+  let row = one; for (let n = 0; n < 50 && row.data.blocks.some(isPending); n++) { await Bun.sleep(400); row = (await a.c.from('lessons').select('*').eq('id', one.id).single()).data; }
+  assert.deepEqual(kinds(row.data), ['text', 'interactive', 'text', 'text', 'quiz', 'code', 'text'], 'one is repaired after failing in the browser, and one that never works becomes text');
+  assert.ok(row.data.blocks[1].code.includes('0.4 / r.steep')); assert.match(row.data.blocks[3].text, /here is the idea/); assert.equal(row.state.open, 2, 'building never touches the learner’s place');
   assert.equal((await post(b, 'lesson', { course_id: c.id, key: 'compound' })).status, 404);
   for (const t of ['courses', 'lessons', 'reviews', 'uploads']) assert.equal(await visible(b, t), 0, t);
   assert.ok((await b.c.from('lessons').insert({ course_id: c.id, key: 'x', data: {} })).error, 'cannot attach to another person’s course');
@@ -60,6 +63,9 @@ test('a paper: pages in order, quotes checked against the text', async () => {
   const { data } = await p.c.from('uploads').select('pages').single(); assert.equal(data!.pages[0], 'Low-rank adaptation of large models\n\nSecond block.');
   const c = await course(p, { upload_id: up.id }), l = (await (await post(p, 'lesson', { course_id: c.id, key: 'compound' })).json()).data as Lesson;
   assert.deepEqual(l.read.map(x => [x.label, x.page]), [['paper', 2], ['background', undefined], ['comment', undefined]], 'the invented quote is gone');
+  assert.deepEqual(l.quiz.map(q => q.idea), ['Compounding', 'Rate', 'Principal', 'Time'], 'the disputed answer key is dropped'); assert.equal(l.explore!.outputs!.length, 1, 'unsafe formula dropped');
+  assert.ok(l.read.at(-1)!.text.endsWith('better rate.'), 'mark without a fork becomes plain text'); assert.ok(l.read[0].text.includes('{rate|rate}'));
+  assert.ok(l.video[0].scene.edges!.every(e => e.to !== 'zzz') && !l.video[0].lines[2].show.includes('ghost'));
   await p.c.from('uploads').delete().eq('id', up.id); assert.equal(await visible(p, 'lessons'), 0, 'deleting a file deletes its lessons');
   assert.equal((await post(p, 'upload?name=x.exe', Buffer.from('hi'))).status, 400);
 });

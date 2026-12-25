@@ -28,7 +28,7 @@ export function Twig({ className, title }: { className?: string; title?: string 
 }
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-pixel text-xl leading-none ${className ?? ''}`}>
+    <span className={`inline-flex items-center gap-2 font-medium tracking-tight text-xl leading-none ${className ?? ''}`}>
       <Twig className="h-7 w-auto" />
       Forklore
     </span>

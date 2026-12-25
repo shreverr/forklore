@@ -41,14 +41,14 @@ const claudeError = (message: string) =>
   : /limit/i.test(message) ? new Oops(429, 'The Claude usage limit has been reached. Try again later.')
   : new Oops(502, 'Claude could not finish this. Please try again.');
 
-export const claude = <T extends z.ZodType>({ prompt, schema, fast, web }: Ask<T>): Promise<z.infer<T>> => claudeGate(() => new Promise((ok, no) => {
+export const claude = <T extends z.ZodType>({ prompt, schema, fast, web, system }: Ask<T>): Promise<z.infer<T>> => claudeGate(() => new Promise((ok, no) => {
   cwd ||= mkdtempSync(join(tmpdir(), 'forklore-'));
   const tools = web ? 'WebSearch' : '';
   const p = spawn(/* turbopackIgnore: true */ env.CLAUDE_BIN || 'claude', [
     '-p', '--model', fast ? env.CLAUDE_FAST_MODEL || 'haiku' : env.CLAUDE_MODEL || 'sonnet',
     '--tools', tools, ...(web ? ['--allowedTools', tools] : []),
     '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence', '--disable-slash-commands',
-    '--system-prompt', RULES, '--output-format', 'json', '--json-schema', JSON.stringify(jsonSchema(schema)),
+    '--system-prompt', system ?? RULES, '--output-format', 'json', '--json-schema', JSON.stringify(jsonSchema(schema)),
   ], { cwd, env: claudeEnv(), timeout: 8 * 60000 });
   let out = '', err = '';
   p.stdout.on('data', d => { out += d; });

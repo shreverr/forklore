@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Generated code runs in here: no network, no outside files. The page that embeds this must also use sandbox="allow-scripts". -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Interactive</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #ffffff; --wash: #eeedfe; --line: #cecbf6; --ink: #26215c; --soft: #5f5a94; --go: #534ab7;
+  --a: #7f77dd; --a-wash: #dddbfb; --a-ink: #3c3489;
+  --b: #d85a30; --b-wash: #faece7; --b-ink: #993c1d;
+  --c: #1d9e75; --c-wash: #e1f5ee; --c-ink: #0f6e56;
+  --d: #ef9f27; --d-wash: #faeeda; --d-ink: #854f0b;
+}
+/* Bright unless the learner chose dark in Forklore. */
+:root[data-mode=dark] {
+  color-scheme: dark;
+  --paper: #1c1830; --wash: #28223f; --line: #453d66; --ink: #f3f0ff; --soft: #b7b0d6; --go: #7f77dd;
+  --a: #9d86ff; --a-wash: #372c6b; --a-ink: #cfc3ff;
+  --b: #ff8a5c; --b-wash: #56291a; --b-ink: #ffc4ab;
+  --c: #43c99b; --c-wash: #16453a; --c-ink: #a4ecd2;
+  --d: #ffc94d; --d-wash: #4d3a0d; --d-ink: #ffe2a0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif; }
+main { max-width: 600px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+#goal { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 500; text-wrap: balance; }
+#stage { min-width: 0; }
+#stage svg { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: visible; }
+#stage svg text { font-family: inherit; fill: var(--ink); }
+#stage [data-drag] { cursor: grab; touch-action: none; }
+#stage [data-drag]:active { cursor: grabbing; }
+#stage [data-tap] { cursor: pointer; }
+#stage :focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 3px solid var(--a); outline-offset: 3px; border-radius: 6px; }
+button { font: inherit; font-weight: 500; min-height: 46px; padding: 8px 20px; border: 0; border-radius: 14px; background: var(--wash); color: var(--ink); cursor: pointer; }
+button:hover { background: var(--line); }
+button.main { background: var(--go); color: #fff; }
+button.main:hover { background: var(--go); filter: brightness(1.1); }
+button[aria-pressed=true] { background: var(--a-wash); color: var(--a-ink); }
+button[hidden] { display: none; }
+button:disabled { opacity: .45; cursor: default; }
+#skip { animation: late .2s .9s backwards; }
+@keyframes late { from { visibility: hidden; } to { visibility: visible; } }
+label.range { display: grid; gap: 4px; font-size: 15px; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--b); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#twig { display: flex; gap: 12px; align-items: flex-start; background: var(--wash); border-radius: 14px; padding: 14px; min-height: 86px; }
+#twig svg { width: 46px; flex: none; }
+#twig p { margin: 0; min-width: 0; }
+#twig.yes { background: var(--c-wash); color: var(--c-ink); }
+#twig.yes svg { animation: hop .5s 2; }
+.glow { animation: glow .9s ease-in-out 3; }
+@keyframes hop { 40% { transform: translateY(-7px); } }
+@keyframes glow { 50% { filter: drop-shadow(0 0 7px var(--d)) brightness(1.12); } }
+@media (prefers-reduced-motion: reduce) { #twig.yes svg { animation: none; } .glow { animation: none; filter: drop-shadow(0 0 7px var(--d)); } }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="goal"></h1>
+  <div id="stage"></div>
+  <div id="twig"><p id="say" aria-live="polite" aria-atomic="true"></p></div>
+  <div class="row">
+    <button id="check" class="main"></button><button id="again" class="main" hidden></button><button id="next" class="main" hidden></button>
+    <button id="hint"></button><button id="show" hidden></button><button id="skip" hidden></button>
+  </div>
+</main>
+<script type="application/json" id="data">{"words":{"goal":"Keep every server inside the dashed marks, even after the change","start":"Each arrow is a key, coloured by its server. Drag the new server E onto the circle.","start2":"Now two servers are too full. E can take up to three places.","start3":"Server A will crash. Until then, all three must stay busy.","showing":"Watch which keys change colour as the places move.","done":"On a circle, a server change moves only nearby stretches, and several places per server share the load.","drawing":"A circle of keys and servers, with the load of each server in the middle","place":"A place for server {s}","sA":"A","sB":"B","sC":"C","sD":"D","sE":"E","joins":"E is joining","crashes":"A will crash","none":"E is not on the circle yet, so no key has moved to it.","greedy":"E took so many keys that it is now past the mark itself.","untouched":"{s} is still past its mark. None of its keys moved to E.","little":"{s} gave E some keys, but it is still past its mark.","idle":"Before any crash, {s} is doing too little work. It is under the lower mark.","early":"{s} is past the upper mark before anything has crashed.","dumped":"When A crashed, {s} caught too many of its keys and went past the mark.","yes":"Every server stayed inside the marks.","hint0":"Look at the long stretches. Which server does each one lead to?","hint1":"One place takes keys only from the stretch it lands in. Check which full servers have given any away.","crashHint0":"Picture A gone. Where would each of its arrows travel next?","crashHint1":"Each of A's stretches falls to whoever comes next. Look at who follows each A."},"ui":{"check":"Check","next":"Continue","again":"Next one","hint":"Hint","show":"Show me","skip":"Skip"}}</script>
+<script>
+'use strict';
+// What generated code may use. Everything else on the page belongs to Forklore.
+const F = (() => {
+  const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const data = JSON.parse($('data').textContent), stage = $('stage'), missing = new Set();
+  let def, round = 0, wrong = 0, hints = 0, busy = false, testing = false, run = 0;
+  const send = m => { if (parent !== window) parent.postMessage({ from: 'forklore-interactive', ...m }, '*'); };
+
+  const t = (key, vars = {}) => {
+    if (!(key in data.words)) { missing.add(key); return ''; }
+    const s = data.words[key].replace(/\{(\w+)\}/g, (_, k) => (k in vars ? (typeof vars[k] === 'number' ? num(vars[k]) : vars[k]) : (missing.add(`${key}:{${k}}`), '')));
+    return testing ? `⟦${s}⟧` : s;
+  };
+  const num = (n, digits = 2) => n.toLocaleString('en-IN', { maximumFractionDigits: digits });
+  const add = (to, tag, attrs = {}, text) => {
+    const n = to instanceof SVGElement || tag === 'svg' ? document.createElementNS(NS, tag) : document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    to.appendChild(n); return n;
+  };
+  const svg = (height, label, width = 360) => add(stage, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': label });
+  /** Skip ends every pause and movement at once, until the buttons unlock. */
+  let fast = false; const pauses = new Set();
+  const wait = ms => new Promise(r => { if (testing || fast) return r(); const end = () => { clearTimeout(id); pauses.delete(end); r(); }, id = setTimeout(end, ms); pauses.add(end); });
+  const tween = (ms, step) => new Promise(done => {
+    if (testing || still || fast) { step(1); return done(); }
+    const mine = run, from = performance.now();
+    const tick = now => { if (mine !== run) return; const p = fast ? 1 : Math.min(1, (now - from) / ms); step(p < .5 ? 2 * p * p : 1 - 2 * (1 - p) ** 2); if (p < 1) requestAnimationFrame(tick); else done(); };
+    requestAnimationFrame(tick);
+  });
+  const clamp = (v, [lo, hi, step = 1]) => Math.max(lo, Math.min(hi, lo + Math.round((v - lo) / step) * step));
+
+  /** Makes a node draggable by finger, mouse and arrow keys. x and y are [min, max, step] in drawing units. */
+  const drag = (node, { label, x, y, at, text, move }) => {
+    const root = node.ownerSVGElement, pos = { ...at };
+    const tell = () => { node.setAttribute('aria-valuenow', x ? pos.x : pos.y); if (text) node.setAttribute('aria-valuetext', text(pos)); };
+    const go = (nx, ny) => { const was = `${pos.x},${pos.y}`; if (x) pos.x = clamp(nx, x); if (y) pos.y = clamp(ny, y); if (`${pos.x},${pos.y}` !== was) { move({ ...pos }); tell(); } };
+    const [lo, hi] = x ?? y;
+    for (const [k, v] of Object.entries({ 'data-drag': '', tabindex: 0, role: 'slider', 'aria-label': label, 'aria-valuemin': lo, 'aria-valuemax': hi, 'aria-orientation': x ? 'horizontal' : 'vertical' })) node.setAttribute(k, v);
+    const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
+    let grab = null;
+    node.addEventListener('pointerdown', e => { if (busy) return; const p = point(e); grab = { x: p.x - pos.x, y: p.y - pos.y }; node.setPointerCapture(e.pointerId); });
+    node.addEventListener('pointermove', e => { if (grab && !busy) { const p = point(e); go(p.x - grab.x, p.y - grab.y); } });
+    for (const end of ['pointerup', 'pointercancel']) node.addEventListener(end, () => { grab = null; });
+    node.addEventListener('keydown', e => {
+      if (busy) return;
+      const dx = { ArrowRight: 1, ArrowLeft: -1 }[e.key] ?? 0, dy = { ArrowDown: 1, ArrowUp: -1 }[e.key] ?? 0;
+      if (!dx && !dy) return; e.preventDefault();
+      if (x && !y) go(pos.x + (dx - dy) * (x[2] ?? 1)); else if (y && !x) go(0, pos.y + (dy - dx) * (y[2] ?? 1)); else go(pos.x + dx * (x[2] ?? 1), pos.y + dy * (y[2] ?? 1));
+    });
+    tell();
+    return { get: () => ({ ...pos }), set: p => go(p.x ?? pos.x, p.y ?? pos.y) };
+  };
+  /** Makes a drawn node work as a button. */
+  const tap = (node, label, act) => {
+    for (const [k, v] of Object.entries({ 'data-tap': '', tabindex: 0, role: 'button', 'aria-label': label })) node.setAttribute(k, v);
+    const go = () => { if (!busy) act(); };
+    node.addEventListener('click', go); node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  };
+  const slider = ({ label, min, max, step = 1, value, move }) => {
+    const l = add(stage, 'label', { class: 'range' }), name = add(l, 'span', {}, label(value)), i = add(l, 'input', { type: 'range', min, max, step, value });
+    const go = v => { i.value = v; name.textContent = label(+i.value); move(+i.value); };
+    i.addEventListener('input', () => go(i.value));
+    return { get: () => +i.value, set: go, node: l };
+  };
+  const glow = (...nodes) => nodes.flat().forEach(n => { n.classList.remove('glow'); void n.getBoundingClientRect(); n.classList.add('glow'); setTimeout(() => n.classList.remove('glow'), 2800); });
+
+  /* ---------- Twig and the buttons ---------- */
+  const say = (text, yes = false) => { $('say').textContent = text; $('twig').className = yes ? 'yes' : ''; };
+  const only = (...ids) => { for (const id of ['check', 'next', 'again', 'hint', 'show']) $(id).hidden = !ids.includes(id); };
+  const onward = () => only(round + 1 < def.rounds.length ? 'again' : 'next');
+  const lock = on => { busy = on; fast = false; stage.inert = on; $('skip').hidden = !on; for (const b of document.querySelectorAll('.row button:not(#skip)')) b.disabled = on; };
+  /** Resolves once the drawing is on screen, so the rule is not shown while the learner is still reading above it. */
+  const seen = new Promise(r => new IntersectionObserver((list, o) => { if (list.some(e => e.isIntersecting)) { o.disconnect(); r(); } }, { threshold: .6 }).observe(stage));
+  const intro = async () => { if (!def.intro) return; const mine = run; lock(true); await seen; if (mine !== run) return; await def.intro(def.rounds[round]); if (mine !== run) return; lock(false); say(t(round ? `start${round + 1}` : 'start', def.rounds[round])); };
+  const open = r => { run++; round = r; wrong = hints = 0; stage.replaceChildren(); lock(false); def.start(def.rounds[r]); $('goal').textContent = t('goal', def.rounds[r]); say(t(r ? `start${r + 1}` : 'start', def.rounds[r])); only('check', 'hint'); if (!testing) intro(); };
+  const help = () => { const text = def.hint(Math.min(hints, 1)); hints++; return text; };
+  const offer = () => { if (wrong > 2 || hints > 1) $('show').hidden = false; if (hints > 1) $('hint').hidden = true; };
+  const events = {
+    async check() {
+      if (def.play) { lock(true); try { await def.play(); } finally { lock(false); } }
+      const r = def.check(); send({ type: 'attempt', solved: r.solved, state: def.state(), round });
+      if (r.solved) { say(r.say, true); return onward(); }
+      wrong++; say(wrong === 2 && !hints ? `${r.say} ${help()}` : r.say); offer();
+    },
+    hint() { say(help()); send({ type: 'hint', count: hints }); offer(); },
+    async show() { lock(true); send({ type: 'shown' }); say(t('showing')); try { await def.demo(); await def.play?.(); } finally { lock(false); } say(def.check().say); onward(); },
+    again() { open(round + 1); },
+    next() { send({ type: 'done' }); say(t('done'), true); },
+  };
+
+  /** Plays every round to its end and lists what is wrong. An empty list means it can be shown to a learner. */
+  async function test() {
+    const bad = []; testing = true; missing.clear();
+    const words = () => { const w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (/\p{L}{2}/u.test(w.currentNode.data) && !w.currentNode.data.includes('⟦')) bad.push(`text outside words: "${w.currentNode.data}"`); stage.querySelectorAll('[aria-label]').forEach(n => { if (!n.getAttribute('aria-label').includes('⟦')) bad.push(`label outside words: "${n.getAttribute('aria-label')}"`); }); };
+    if (def.rounds.length < 2) bad.push('needs at least two rounds');
+    for (let r = 0; r < def.rounds.length; r++) try {
+      open(r); words(); await def.intro?.(def.rounds[r]); words();
+      await def.play?.(); const first = def.check(); if (first.solved) bad.push(`round ${r}: already solved at the start`); if (!first.say) bad.push(`round ${r}: silent after a wrong attempt`);
+      for (const n of [0, 1]) if (!def.hint(n)) bad.push(`round ${r}: hint ${n} is empty`);
+      JSON.stringify(def.state()); await def.demo(); await def.play?.(); words();
+      if (!def.check().solved) bad.push(`round ${r}: the demonstration does not reach the goal`);
+    } catch (e) { bad.push(`round ${r}: ${e.message}`); }
+    for (const k of ['showing', 'done']) t(k);
+    missing.forEach(k => bad.push(`missing words: ${k}`)); testing = false; open(0);
+    return [...new Set(bad)];
+  }
+  addEventListener('error', e => send({ type: 'error', message: e.message }));
+  addEventListener('message', async e => { if (e.source === parent && e.data === 'forklore-test') send({ type: 'tested', problems: await test() }); });
+  if (parent !== window) document.documentElement.style.overflow = 'hidden';   // the lesson page sizes this frame to fit
+  if (parent !== window) new ResizeObserver(() => send({ type: 'size', height: document.documentElement.offsetHeight })).observe(document.body);
+
+  const define = d => { def = d; $('skip').textContent = data.ui.skip; $('skip').onclick = () => { fast = true; [...pauses].forEach(end => end()); }; for (const [id, act] of Object.entries(events)) { $(id).textContent = data.ui[id]; $(id).addEventListener('click', act); } open(0); };
+  const G = ['.y..y........y..y.', '.w..w........w..w.', '..www........www..', '....ww......ww....', '....llllllllll....', '..llpppppppppplp..', '..lppppppppppppp..', '.lpppppppppppppppp', '.lppeeppppppeepppp', '.pppEeppppppEepppp', '.pcceeppppppeecppd', '.pccpppeppepppccpd', '.pppppppeepppppppd', '..ppppppppppppppd.', '...dppppppppppdd..', '....dd......dd....'];
+  const ink = { y: '#ef9f27', w: '#a5774f', l: '#e2d2ff', p: '#b795f5', d: '#7c56c4', e: '#221a26', E: '#fff', c: '#ff9fb2' };
+  const art = add($('twig'), 'svg', { viewBox: '0 0 18 16', 'aria-hidden': 'true', 'shape-rendering': 'crispEdges' }); $('twig').prepend(art);
+  G.forEach((row, y) => [...row].forEach((k, x) => ink[k] && add(art, 'rect', { x, y, width: 1.02, height: 1.02, fill: ink[k] })));
+  return { define, say, t, num, add, svg, drag, tap, slider, tween, wait, glow, stage, test };
+})();
+</script>
+<script>
+const COL = { A: 'var(--a)', B: 'var(--b)', C: 'var(--c)', D: 'var(--d)', E: 'var(--ink)' };
+const CX = 180, CY = 170, RING = 112, OUT = 138;
+let R, places, keys, arcs, stems, dots, loads, fly, dead, loose, ringG;
+
+const pt = (a, r) => ({ x: CX + r * Math.sin(a * Math.PI / 180), y: CY - r * Math.cos(a * Math.PI / 180) });
+const angleOf = p => (Math.atan2(p.x - CX, CY - p.y) * 180 / Math.PI + 360) % 360;
+const gap = (a, b) => (b - a + 360) % 360;
+const name = id => F.t('s' + id);
+
+const owner = (k, skip) => {
+  let best = null;
+  places.forEach(q => {
+    if (q.a === null || q.id === skip) return;
+    if (!best || gap(k, q.a) < gap(k, best.a)) best = q;
+  });
+  return best;
+};
+const counts = skip => {
+  const c = {};
+  R.ids.forEach(id => { c[id] = 0; });
+  keys.forEach(k => { c[owner(k, skip).id]++; });
+  return c;
+};
+const free = (a, me) => {
+  for (let d = 0; d <= 180; d++) {
+    for (const v of [(a + d) % 360, (a - d + 360) % 360]) {
+      if (places.every(q => q === me || q.a === null || Math.min(gap(v, q.a), gap(q.a, v)) >= 17)) return v;
+    }
+  }
+  return a;
+};
+
+function draw() {
+  const skip = dead ? 'A' : undefined;
+  arcs.replaceChildren();
+  stems.replaceChildren();
+  dots.replaceChildren();
+  loads.replaceChildren();
+  const on = places.filter(q => q.a !== null && q.id !== skip).sort((m, n) => m.a - n.a);
+  on.forEach((q, i) => {
+    const prev = on[(i + on.length - 1) % on.length].a;
+    const s = pt(prev, RING), e = pt(q.a, RING), big = gap(prev, q.a) > 180 ? 1 : 0;
+    F.add(arcs, 'path', { d: `M${s.x},${s.y} A${RING},${RING} 0 ${big} 1 ${e.x},${e.y}`, fill: 'none', stroke: COL[q.id], 'stroke-width': 8, opacity: 0.35 });
+  });
+  places.forEach(q => {
+    const at = q.a === null ? q.home : pt(q.a, OUT);
+    q.node.setAttribute('transform', `translate(${at.x},${at.y})`);
+    q.node.setAttribute('opacity', q.id === skip ? 0.2 : 1);
+    if (q.a !== null && q.id !== skip) {
+      const s = pt(q.a, RING - 7), e = pt(q.a, OUT);
+      F.add(stems, 'line', { x1: s.x, y1: s.y, x2: e.x, y2: e.y, stroke: COL[q.id], 'stroke-width': 4 });
+    }
+  });
+  keys.forEach(k => {
+    const p = pt(k, RING), g = F.add(dots, 'g', { transform: `translate(${p.x},${p.y}) rotate(${k})` });
+    F.add(g, 'circle', { r: 9, fill: 'var(--paper)' });
+    F.add(g, 'path', { d: 'M-5,-7 L8,0 L-5,7 Z', fill: COL[owner(k, skip).id] });
+  });
+  const c = counts(skip), top = CY - (R.ids.length * 17) / 2 + 8;
+  R.ids.forEach((id, i) => {
+    const y = top + i * 17;
+    F.add(loads, 'text', { x: 111, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, style: 'fill:var(--ink)', opacity: id === skip ? 0.3 : 1 }, name(id));
+    for (let n = 0; n < c[id]; n++) F.add(loads, 'rect', { x: 123 + n * 7, y: y - 5, width: 5, height: 11, rx: 2, fill: COL[id] });
+  });
+  const marks = R.min ? [R.min, R.max] : [R.max];
+  marks.forEach(m => F.add(loads, 'line', { x1: 122 + m * 7, x2: 122 + m * 7, y1: top - 11, y2: top + (R.ids.length - 1) * 17 + 11, stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
+}
+
+function moved(q, p) {
+  dead = false;
+  fly.replaceChildren();
+  if (loose) q.a = angleOf(p);
+  else if (q.spare && Math.hypot(p.x - CX, p.y - CY) > 172) q.a = null;
+  else q.a = free(angleOf(p), q);
+  draw();
+}
+
+F.define({
+  rounds: [
+    { n: 20, ids: ['A', 'B', 'C', 'D', 'E'], max: 6, fixed: [['A', 72], ['B', 144], ['C', 306], ['D', 0]], spare: 1, goals: [234] },
+    { n: 20, ids: ['A', 'B', 'C', 'D', 'E'], max: 5, fixed: [['A', 126], ['B', 180], ['C', 306], ['D', 0]], spare: 3, goals: [36, 216] },
+    { n: 18, ids: ['A', 'B', 'C'], max: 10, min: 4, crash: true, fixed: [['A', 60], ['A', 240]], free: [['B', 120], ['B', 300], ['C', 180], ['C', 0]], goals: [120, 0, 180, 300] },
+  ],
+  start(round) {
+    R = round;
+    dead = false;
+    loose = false;
+    keys = Array.from({ length: R.n }, (_, i) => (i + 0.5) * 360 / R.n);
+    const s = F.svg(340, F.t('drawing'));
+    arcs = F.add(s, 'g');
+    ringG = arcs;
+    stems = F.add(s, 'g');
+    dots = F.add(s, 'g');
+    loads = F.add(s, 'g');
+    F.add(s, 'text', { x: CX, y: 112, 'text-anchor': 'middle', 'font-size': 13, style: 'fill:var(--soft)' }, F.t(R.crash ? 'crashes' : 'joins'));
+    fly = F.add(s, 'g');
+    places = R.fixed.map(([id, a]) => ({ id, a, move: false }));
+    (R.free || []).forEach(([id, a]) => places.push({ id, a, move: true }));
+    const homes = [{ x: 30, y: 30 }, { x: 330, y: 30 }, { x: 30, y: 310 }];
+    for (let i = 0; i < (R.spare || 0); i++) {
+      places.push({ id: 'E', a: null, move: true, spare: true, home: homes[i] });
+      F.add(s, 'circle', { cx: homes[i].x, cy: homes[i].y, r: 23, fill: 'none', stroke: 'var(--line)', 'stroke-width': 2, 'stroke-dasharray': '4 4' });
+    }
+    places.forEach(q => {
+      q.node = F.add(s, 'g');
+      F.add(q.node, 'circle', { r: q.move ? 20 : 14, fill: COL[q.id] });
+      F.add(q.node, 'circle', { r: q.move ? 11 : 10, fill: 'var(--paper)' });
+      F.add(q.node, 'text', { y: 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, style: 'fill:var(--ink)' }, name(q.id));
+      if (q.move) [-5, 0, 5].forEach(x => F.add(q.node, 'circle', { cx: x, cy: 15.5, r: 1.6, fill: 'var(--paper)' }));
+    });
+    draw();
+    places.filter(q => q.move).forEach(q => {
+      q.handle = F.drag(q.node, {
+        label: F.t('place', { s: name(q.id) }),
+        x: [0, 360, 1],
+        y: [0, 340, 1],
+        at: q.a === null ? q.home : pt(q.a, OUT),
+        text: () => F.t('place', { s: name(q.id) }),
+        move: p => moved(q, p),
+      });
+    });
+  },
+  state: () => ({ places: places.map(q => ({ server: q.id, angle: q.a === null ? null : Math.round(q.a) })) }),
+  check() {
+    const now = counts();
+    const say = (key, id) => ({ solved: key === 'yes', say: F.t(key, id ? { s: name(id) } : {}) });
+    if (R.crash) {
+      const low = R.ids.find(id => now[id] < R.min);
+      if (low) return say('idle', low);
+      const early = R.ids.find(id => now[id] > R.max);
+      if (early) return say('early', early);
+      const after = counts('A');
+      const over = R.ids.find(id => after[id] > R.max);
+      return over ? say('dumped', over) : say('yes');
+    }
+    if (!places.some(q => q.id === 'E' && q.a !== null)) return say('none');
+    const over = R.ids.filter(id => now[id] > R.max);
+    if (!over.length) return say('yes');
+    const old = over.filter(id => id !== 'E');
+    if (!old.length) return say('greedy');
+    const before = counts('E');
+    const untouched = old.find(id => now[id] === before[id]);
+    return untouched ? say('untouched', untouched) : say('little', old[0]);
+  },
+  async play() {
+    if (!R.crash) return;
+    dead = false;
+    fly.replaceChildren();
+    draw();
+    await F.wait(300);
+    const trips = keys.filter(k => owner(k).id === 'A').map(k => ({ k, to: owner(k, 'A') }));
+    dead = true;
+    draw();
+    trips.forEach(t => { t.dot = F.add(fly, 'circle', { r: 6, fill: COL.A }); });
+    await F.tween(1500, p => trips.forEach(t => {
+      const at = pt(t.k + gap(t.k, t.to.a) * p, RING - 14);
+      t.dot.setAttribute('cx', at.x);
+      t.dot.setAttribute('cy', at.y);
+    }));
+    fly.replaceChildren();
+    await F.wait(500);
+  },
+  hint(n) {
+    if (R.crash) {
+      F.glow(...places.filter(q => q.id === 'A').map(q => q.node));
+      return F.t('crashHint' + n);
+    }
+    F.glow(n ? places.find(q => q.id === 'E').node : ringG);
+    return F.t('hint' + n);
+  },
+  async demo() {
+    dead = false;
+    fly.replaceChildren();
+    const movers = places.filter(q => q.move);
+    movers.filter(q => q.spare).forEach(q => q.handle.set(q.home));
+    draw();
+    loose = true;
+    for (let i = 0; i < R.goals.length; i++) {
+      const q = movers[i], to = R.goals[i];
+      const from = q.a === null ? (to + 320) % 360 : q.a;
+      let turn = gap(from, to);
+      if (turn > 180) turn -= 360;
+      await F.tween(900, p => q.handle.set(pt((from + turn * p + 360) % 360, OUT)));
+      await F.wait(400);
+    }
+    loose = false;
+  },
+});
+</script>
+</body>
+</html>

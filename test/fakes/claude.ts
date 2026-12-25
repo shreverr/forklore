@@ -27,8 +27,21 @@ const lesson: Record<string, unknown> = {
 };
 if (paper) lesson.sources = [];
 const ideas = ['Percentages', 'Interest', 'Compounding', 'Exponents', 'Inflation'], o = (t: string) => ({ text: t, quote: 'low rank updates are sufficient for adaptation' });
+/** The skill's own example. The first attempt cannot be solved, so the repair is tested too. */
+const skill = readFileSync(new URL('../../.claude/skills/forklore-interactive/SKILL.md', import.meta.url), 'utf8'), example = { design: 'x', words: Object.entries(JSON.parse(skill.match(/```json\n([\s\S]*?)```/)![1])).map(([key, text]) => ({ key, text })), code: skill.match(/```json[\s\S]*?```[\s\S]*?```js\n([\s\S]*?)```/)![1] };
+const doc = {
+  title: 'How does money grow?', promise: 'You can compare two plans.', cast: [{ thing: 'The ball', colour: 'coral' }], can: ['Compare two plans.', 'Explain the bend.'], sources: [{ title: 'Example', url: 'https://example.com/' }, { title: 'bad', url: 'javascript:alert(1)' }],
+  blocks: [
+    { kind: 'text', text: 'You save some money.\n\nIt grows each year.' }, { kind: 'interactive', brief: 'A ball that must reach the bottom.', instead: 'A big step overshoots.' },
+    { kind: 'text', text: 'That was the step size.' }, { kind: 'interactive', brief: 'NEVERWORKS', instead: 'This one could not be drawn, so here is the idea.' },
+    { kind: 'quiz', idea: 'Compounding', q: 'What earns the extra?', options: ['Growth', 'Prices', 'Luck'], right: 0, why: 'Growth earns growth.', alt: { q: 'Which bends?', options: ['Compound', 'Simple'], right: 0 } },
+    { kind: 'quiz', idea: 'Broken key', q: 'WRONGKEY: what is 2 + 2?', options: ['4', '5', '6'], right: 2, why: 'x', alt: { q: 'What is 3 + 3?', options: ['6', '7'], right: 0 } },
+    { kind: 'code', code: 'total = 100 * 1.1 ** 2', text: 'Two years of growth.' }, { kind: 'text', text: 'Now try your own numbers.' }],
+};
 let v: unknown;
-if (has('quiz')) v = lesson;
+if (has('blocks')) v = doc;
+else if (has('design')) v = prompt.includes('You made this attempt') && !prompt.includes('NEVERWORKS') ? example : { ...example, code: example.code.replace('0.4 / r.steep', '0.05') };
+else if (has('quiz')) v = lesson;
 else if (has('lessons')) v = { lessons: [{ id: 'compound', title: 'Compound growth', topics: ['Principal', 'Rate'], minutes: 20, makes: 'A growth estimate', needs: [] }, { id: 'inflation', title: 'What inflation takes', topics: ['Prices', 'Real return'], minutes: 20, makes: 'A real return', needs: ['compound'] }, { id: 'project', title: 'Your savings plan', topics: ['Your numbers'], minutes: 25, makes: 'The plan', needs: ['inflation'] }] };
 else if (has('can')) v = { title: 'Savings that grow', can: 'You will compare savings plans and pick one.', project: 'A one-page plan with your own numbers.', hours: '3 a week', deadline: 'Four weeks', included: ['Percentages', 'Compounding', 'Inflation'], skipped: [{ topic: 'Day trading', why: 'You want steady saving.' }, { topic: 'Tax law', why: 'It does not change the comparison.' }] };
 else if (has('limits')) v = { title: 'Low-rank adaptation', question: o('How to adapt big models cheaply.'), did: o('They trained two small matrices.'), found: { text: 'It worked about as well.', quote: 'a quote that is nowhere in the file you uploaded' }, limits: o('Few tasks were tested.') };

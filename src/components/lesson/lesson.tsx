@@ -6,14 +6,15 @@ import { useEffect, useState } from 'react';
 import { Failed, LangSelect, SignedOut, Tip, Waiting } from '@/components/app/bits';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DocLesson } from '@/components/document/lesson';
 import { useCourse, useLesson } from '@/lib/data';
+import { isDoc } from '@/lib/interactive';
 import { useUser } from '@/lib/session';
-import type { LessonRow } from '@/lib/types';
 import { useL } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import { MapButton, Panel, Peek, SelectToExplain } from './forks';
 import { STEPS } from './steps';
-import { closeLesson, done, flush, goStep, leaveQuiz, lesson, onBack, openLesson, stepsOf, useLessonState, type OpenCourse, type StepId } from './store';
+import { closeLesson, done, flush, goStep, leaveQuiz, lesson, onBack, openLesson, stepsOf, useLessonState, type OldRow, type OpenCourse, type StepId } from './store';
 
 export function LessonRoute({ course, lessonKey }: { course: string; lessonKey: string }) {
   const user = useUser(), c = useCourse(course), l = useLesson(course, lessonKey), out = <Button asChild variant="outline"><Link href={`/course/${course}`}>Back to the course</Link></Button>;
@@ -22,16 +23,17 @@ export function LessonRoute({ course, lessonKey }: { course: string; lessonKey: 
   if (c.data === null) return <Failed message="This course was deleted, or it belongs to another account."><Button asChild><Link href="/home">Go home</Link></Button></Failed>;
   if (c.isError || (l.isError && !l.isFetching)) return <Failed message={(c.error ?? l.error)!.message} retry={() => { void c.refetch(); void l.refetch(); }}>{out}</Failed>;
   if (!c.data || !l.data) return <Writing out={out} />;
-  return <LessonView key={l.data.id} course={c.data} row={l.data} />;
+  const { data, ...row } = l.data;
+  return isDoc(data) ? <DocLesson key={row.id} course={c.data} row={{ ...row, data }} /> : <LessonView key={row.id} course={c.data} row={{ ...row, data }} />;
 }
 /** A saved lesson opens in a moment, so the long message waits before it appears. */
 function Writing({ out }: { out: React.ReactNode }) {
   const [long, setLong] = useState(false);
   useEffect(() => { const t = setTimeout(() => setLong(true), 900); return () => clearTimeout(t); }, []);
-  return long ? <div className="px-5 pt-10"><Waiting title="Writing your lesson"><p>Claude writes it. Sarvam then solves the quiz without the answers, to check them. Usually one to two minutes.</p><p className="mt-3">You can leave. It will be waiting in your course.</p></Waiting><div className="text-center">{out}</div></div> : null;
+  return long ? <div className="px-5 pt-10"><Waiting title="Writing your lesson"><p>Claude checks the facts and writes the text, and Sarvam solves the questions to check their answers. Usually about two minutes. The parts you play with arrive while you read.</p><p className="mt-3">You can leave. It will be waiting in your course.</p></Waiting><div className="text-center">{out}</div></div> : null;
 }
 
-export function LessonView({ course, row, demo }: { course: OpenCourse; row: Pick<LessonRow, 'id' | 'key' | 'data' | 'state'>; demo?: boolean }) {
+export function LessonView({ course, row, demo }: { course: OpenCourse; row: OldRow; demo?: boolean }) {
   const open = useSelector(lesson, s => s?.id === row.id);
   useEffect(() => {
     openLesson(course, row, demo); addEventListener('pagehide', flush); addEventListener('popstate', onBack);

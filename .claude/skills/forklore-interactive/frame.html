@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Generated code runs in here: no network, no outside files. The page that embeds this must also use sandbox="allow-scripts". -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Interactive</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #ffffff; --wash: #eeedfe; --line: #cecbf6; --ink: #26215c; --soft: #5f5a94; --go: #534ab7;
+  --a: #7f77dd; --a-wash: #dddbfb; --a-ink: #3c3489;
+  --b: #d85a30; --b-wash: #faece7; --b-ink: #993c1d;
+  --c: #1d9e75; --c-wash: #e1f5ee; --c-ink: #0f6e56;
+  --d: #ef9f27; --d-wash: #faeeda; --d-ink: #854f0b;
+}
+/* Bright unless the learner chose dark in Forklore. */
+:root[data-mode=dark] {
+  color-scheme: dark;
+  --paper: #1c1830; --wash: #28223f; --line: #453d66; --ink: #f3f0ff; --soft: #b7b0d6; --go: #7f77dd;
+  --a: #9d86ff; --a-wash: #372c6b; --a-ink: #cfc3ff;
+  --b: #ff8a5c; --b-wash: #56291a; --b-ink: #ffc4ab;
+  --c: #43c99b; --c-wash: #16453a; --c-ink: #a4ecd2;
+  --d: #ffc94d; --d-wash: #4d3a0d; --d-ink: #ffe2a0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif; }
+main { max-width: 600px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+#goal { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 500; text-wrap: balance; }
+#stage { min-width: 0; }
+#stage svg { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: visible; }
+#stage svg text { font-family: inherit; fill: var(--ink); }
+#stage [data-drag] { cursor: grab; touch-action: none; }
+#stage [data-drag]:active { cursor: grabbing; }
+#stage [data-tap] { cursor: pointer; }
+#stage :focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 3px solid var(--a); outline-offset: 3px; border-radius: 6px; }
+button { font: inherit; font-weight: 500; min-height: 46px; padding: 8px 20px; border: 0; border-radius: 14px; background: var(--wash); color: var(--ink); cursor: pointer; }
+button:hover { background: var(--line); }
+button.main { background: var(--go); color: #fff; }
+button.main:hover { background: var(--go); filter: brightness(1.1); }
+button[aria-pressed=true] { background: var(--a-wash); color: var(--a-ink); }
+button[hidden] { display: none; }
+button:disabled { opacity: .45; cursor: default; }
+#skip { animation: late .2s .9s backwards; }
+@keyframes late { from { visibility: hidden; } to { visibility: visible; } }
+label.range { display: grid; gap: 4px; font-size: 15px; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--b); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#twig { display: flex; gap: 12px; align-items: flex-start; background: var(--wash); border-radius: 14px; padding: 14px; min-height: 86px; }
+#twig svg { width: 46px; flex: none; }
+#twig p { margin: 0; min-width: 0; }
+#twig.yes { background: var(--c-wash); color: var(--c-ink); }
+#twig.yes svg { animation: hop .5s 2; }
+.glow { animation: glow .9s ease-in-out 3; }
+@keyframes hop { 40% { transform: translateY(-7px); } }
+@keyframes glow { 50% { filter: drop-shadow(0 0 7px var(--d)) brightness(1.12); } }
+@media (prefers-reduced-motion: reduce) { #twig.yes svg { animation: none; } .glow { animation: none; filter: drop-shadow(0 0 7px var(--d)); } }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="goal"></h1>
+  <div id="stage"></div>
+  <div id="twig"><p id="say" aria-live="polite" aria-atomic="true"></p></div>
+  <div class="row">
+    <button id="check" class="main"></button><button id="again" class="main" hidden></button><button id="next" class="main" hidden></button>
+    <button id="hint"></button><button id="show" hidden></button><button id="skip" hidden></button>
+  </div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+'use strict';
+// What generated code may use. Everything else on the page belongs to Forklore.
+const F = (() => {
+  const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const data = JSON.parse($('data').textContent), stage = $('stage'), missing = new Set();
+  let def, round = 0, wrong = 0, hints = 0, busy = false, testing = false, run = 0;
+  const send = m => { if (parent !== window) parent.postMessage({ from: 'forklore-interactive', ...m }, '*'); };
+
+  const MARK = '\u2060';   // while testing, every word from the words list carries this invisible mark
+  const t = (key, vars = {}) => {
+    if (!(key in data.words)) { missing.add(key); return ''; }
+    const s = data.words[key].replace(/\{(\w+)\}/g, (_, k) => (k in vars ? (typeof vars[k] === 'number' ? num(vars[k]) : vars[k]) : (missing.add(`${key}:{${k}}`), '')));
+    return testing ? MARK + s : s;
+  };
+  const num = (n, digits = 2) => n.toLocaleString('en-IN', { maximumFractionDigits: digits });
+  const add = (to, tag, attrs = {}, text) => {
+    const n = to instanceof SVGElement || tag === 'svg' ? document.createElementNS(NS, tag) : document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    to.appendChild(n); return n;
+  };
+  const svg = (height, label, width = 360) => add(stage, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': label });
+  /** Skip ends every pause and movement at once, until the buttons unlock. */
+  let fast = false; const pauses = new Set();
+  const wait = ms => new Promise(r => { if (testing || fast) return r(); const end = () => { clearTimeout(id); pauses.delete(end); r(); }, id = setTimeout(end, ms); pauses.add(end); });
+  const tween = (ms, step) => new Promise(done => {
+    if (testing || still || fast) { step(1); return done(); }
+    const mine = run, from = performance.now();
+    const tick = now => { if (mine !== run) return; const p = fast ? 1 : Math.min(1, (now - from) / ms); step(p < .5 ? 2 * p * p : 1 - 2 * (1 - p) ** 2); if (p < 1) requestAnimationFrame(tick); else done(); };
+    requestAnimationFrame(tick);
+  });
+  const clamp = (v, [lo, hi, step = 1]) => Math.max(lo, Math.min(hi, lo + Math.round((v - lo) / step) * step));
+
+  /** Makes a node draggable by finger, mouse and arrow keys. x and y are [min, max, step] in drawing units. */
+  const drag = (node, { label, x, y, at, text, move }) => {
+    const root = node.ownerSVGElement, pos = { ...at };
+    const tell = () => { node.setAttribute('aria-valuenow', x ? pos.x : pos.y); if (text) node.setAttribute('aria-valuetext', text(pos)); };
+    const go = (nx, ny) => { const was = `${pos.x},${pos.y}`; if (x) pos.x = clamp(nx, x); if (y) pos.y = clamp(ny, y); if (`${pos.x},${pos.y}` !== was) { move({ ...pos }); tell(); } };
+    const [lo, hi] = x ?? y;
+    for (const [k, v] of Object.entries({ 'data-drag': '', tabindex: 0, role: 'slider', 'aria-label': label, 'aria-valuemin': lo, 'aria-valuemax': hi, 'aria-orientation': x ? 'horizontal' : 'vertical' })) node.setAttribute(k, v);
+    const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
+    let grab = null;
+    node.addEventListener('pointerdown', e => { if (busy) return; const p = point(e); grab = { x: p.x - pos.x, y: p.y - pos.y }; node.setPointerCapture(e.pointerId); });
+    node.addEventListener('pointermove', e => { if (grab && !busy) { const p = point(e); go(p.x - grab.x, p.y - grab.y); } });
+    for (const end of ['pointerup', 'pointercancel']) node.addEventListener(end, () => { grab = null; });
+    node.addEventListener('keydown', e => {
+      if (busy) return;
+      const dx = { ArrowRight: 1, ArrowLeft: -1 }[e.key] ?? 0, dy = { ArrowDown: 1, ArrowUp: -1 }[e.key] ?? 0;
+      if (!dx && !dy) return; e.preventDefault();
+      if (x && !y) go(pos.x + (dx - dy) * (x[2] ?? 1)); else if (y && !x) go(0, pos.y + (dy - dx) * (y[2] ?? 1)); else go(pos.x + dx * (x[2] ?? 1), pos.y + dy * (y[2] ?? 1));
+    });
+    tell();
+    return { get: () => ({ ...pos }), set: p => go(p.x ?? pos.x, p.y ?? pos.y) };
+  };
+  /** Makes a drawn node work as a button. */
+  const tap = (node, label, act) => {
+    for (const [k, v] of Object.entries({ 'data-tap': '', tabindex: 0, role: 'button', 'aria-label': label })) node.setAttribute(k, v);
+    const go = () => { if (!busy) act(); };
+    node.addEventListener('click', go); node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  };
+  const slider = ({ label, min, max, step = 1, value, move }) => {
+    const l = add(stage, 'label', { class: 'range' }), name = add(l, 'span', {}, label(value)), i = add(l, 'input', { type: 'range', min, max, step, value });
+    const go = v => { i.value = v; name.textContent = label(+i.value); move(+i.value); };
+    i.addEventListener('input', () => go(i.value));
+    return { get: () => +i.value, set: go, node: l };
+  };
+  const glow = (...nodes) => nodes.flat().forEach(n => { n.classList.remove('glow'); void n.getBoundingClientRect(); n.classList.add('glow'); setTimeout(() => n.classList.remove('glow'), 2800); });
+
+  /* ---------- Twig and the buttons ---------- */
+  const say = (text, yes = false) => { $('say').textContent = text; $('twig').className = yes ? 'yes' : ''; };
+  const only = (...ids) => { for (const id of ['check', 'next', 'again', 'hint', 'show']) $(id).hidden = !ids.includes(id); };
+  const onward = () => only(round + 1 < def.rounds.length ? 'again' : 'next');
+  const lock = on => { busy = on; fast = false; stage.inert = on; $('skip').hidden = !on; for (const b of document.querySelectorAll('.row button:not(#skip)')) b.disabled = on; };
+  /** Resolves once the drawing is on screen, so the rule is not shown while the learner is still reading above it. */
+  const seen = new Promise(r => new IntersectionObserver((list, o) => { if (list.some(e => e.isIntersecting)) { o.disconnect(); r(); } }, { threshold: .6 }).observe(stage));
+  const intro = async () => { if (!def.intro) return; const mine = run; lock(true); await seen; if (mine !== run) return; await def.intro(def.rounds[round]); if (mine !== run) return; lock(false); say(t(round ? `start${round + 1}` : 'start', def.rounds[round])); };
+  const open = r => { run++; round = r; wrong = hints = 0; stage.replaceChildren(); lock(false); def.start(def.rounds[r]); $('goal').textContent = t('goal', def.rounds[r]); say(t(r ? `start${r + 1}` : 'start', def.rounds[r])); only('check', 'hint'); if (!testing) intro(); };
+  const help = () => { const text = def.hint(Math.min(hints, 1)); hints++; return text; };
+  const offer = () => { if (wrong > 2 || hints > 1) $('show').hidden = false; if (hints > 1) $('hint').hidden = true; };
+  const events = {
+    async check() {
+      if (def.play) { lock(true); try { await def.play(); } finally { lock(false); } }
+      const r = def.check(); send({ type: 'attempt', solved: r.solved, state: def.state(), round });
+      if (r.solved) { say(r.say, true); return onward(); }
+      wrong++; say(wrong === 2 && !hints ? `${r.say} ${help()}` : r.say); offer();
+    },
+    hint() { say(help()); send({ type: 'hint', count: hints }); offer(); },
+    async show() { lock(true); send({ type: 'shown' }); say(t('showing')); try { await def.demo(); await def.play?.(); } finally { lock(false); } say(def.check().say); onward(); },
+    again() { open(round + 1); },
+    next() { send({ type: 'done' }); say(t('done'), true); },
+  };
+
+  /** Plays every round to its end and lists what is wrong. An empty list means it can be shown to a learner. */
+  async function test() {
+    const bad = []; testing = true; missing.clear();
+    const words = () => { const w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (/\p{L}{2}/u.test(w.currentNode.data) && !w.currentNode.data.includes(MARK)) bad.push(`text outside words: "${w.currentNode.data}"`); stage.querySelectorAll('[aria-label]').forEach(n => { if (!n.getAttribute('aria-label').includes(MARK)) bad.push(`label outside words: "${n.getAttribute('aria-label')}"`); }); };
+    /** Words cut off at the edge, or printed over each other. */
+    const layout = when => {
+      const boxes = [...stage.querySelectorAll('svg text')].filter(n => n.textContent.trim() && n.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(n => ({ n, says: n.textContent.replaceAll(MARK, ''), b: n.getBoundingClientRect() })).filter(x => x.b.width && x.b.height);
+      for (const { n, says, b } of boxes) { const s = n.ownerSVGElement.getBoundingClientRect(); if (b.left < s.left - 4 || b.right > s.right + 4 || b.top < s.top - 4 || b.bottom > s.bottom + 4) bad.push(`${when}: "${says}" does not fit inside the drawing`); }
+      boxes.forEach((p, i) => boxes.slice(i + 1).forEach(q => {
+        if (p.n.contains(q.n)) return;
+        const w = Math.min(p.b.right, q.b.right) - Math.max(p.b.left, q.b.left), h = Math.min(p.b.bottom, q.b.bottom) - Math.max(p.b.top, q.b.top);
+        if (w > 3 && h > Math.min(p.b.height, q.b.height) * .45) bad.push(`${when}: "${p.says}" and "${q.says}" are printed over each other`);
+      }));
+    };
+    if (def.rounds.length < 2) bad.push('needs at least two rounds');
+    for (let r = 0; r < def.rounds.length; r++) try {
+      open(r); words(); layout(`round ${r}, at the start`); await def.intro?.(def.rounds[r]); words();
+      await def.play?.(); const first = def.check(); if (first.solved) bad.push(`round ${r}: already solved at the start`); if (!first.say) bad.push(`round ${r}: silent after a wrong attempt`);
+      for (const n of [0, 1]) if (!def.hint(n)) bad.push(`round ${r}: hint ${n} is empty`);
+      JSON.stringify(def.state()); await def.demo(); await def.play?.(); words(); layout(`round ${r}, when solved`);
+      if (!def.check().solved) bad.push(`round ${r}: the demonstration does not reach the goal`);
+    } catch (e) { bad.push(`round ${r}: ${e.message}`); }
+    for (const k of ['showing', 'done']) t(k);
+    missing.forEach(k => bad.push(`missing words: ${k}`)); testing = false; open(0);
+    return [...new Set(bad)];
+  }
+  addEventListener('error', e => send({ type: 'error', message: e.message }));
+  addEventListener('message', async e => { if (e.source === parent && e.data === 'forklore-test') send({ type: 'tested', problems: await test() }); });
+  if (parent !== window) document.documentElement.style.overflow = 'hidden';   // the lesson page sizes this frame to fit
+  if (parent !== window) new ResizeObserver(() => send({ type: 'size', height: document.documentElement.offsetHeight })).observe(document.body);
+
+  const define = d => { def = d; $('skip').textContent = data.ui.skip; $('skip').onclick = () => { fast = true; [...pauses].forEach(end => end()); }; for (const [id, act] of Object.entries(events)) { $(id).textContent = data.ui[id]; $(id).addEventListener('click', act); } open(0); };
+  const G = ['.y..y........y..y.', '.w..w........w..w.', '..www........www..', '....ww......ww....', '....llllllllll....', '..llpppppppppplp..', '..lppppppppppppp..', '.lpppppppppppppppp', '.lppeeppppppeepppp', '.pppEeppppppEepppp', '.pcceeppppppeecppd', '.pccpppeppepppccpd', '.pppppppeepppppppd', '..ppppppppppppppd.', '...dppppppppppdd..', '....dd......dd....'];
+  const ink = { y: '#ef9f27', w: '#a5774f', l: '#e2d2ff', p: '#b795f5', d: '#7c56c4', e: '#221a26', E: '#fff', c: '#ff9fb2' };
+  const art = add($('twig'), 'svg', { viewBox: '0 0 18 16', 'aria-hidden': 'true', 'shape-rendering': 'crispEdges' }); $('twig').prepend(art);
+  G.forEach((row, y) => [...row].forEach((k, x) => ink[k] && add(art, 'rect', { x, y, width: 1.02, height: 1.02, fill: ink[k] })));
+  return { define, say, t, num, add, svg, drag, tap, slider, tween, wait, glow, stage, test };
+})();
+</script>
+<script>
+(() => {   // its own scope, so a name like `top` does not clash with the browser's
+/*CODE*/
+})();
+</script>
+</body>
+</html>

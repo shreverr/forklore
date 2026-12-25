@@ -52,9 +52,13 @@ If the dev server shows 404 for a page you just added in a new folder, restart i
 | `src/server/check.ts` | Checks every lesson passes before it is saved: answers, formulas, diagrams, paper quotes |
 | `src/lib/logic.ts` | Rules with no network: safe formulas, level check, review gaps, quote matching |
 | `src/lib/data.ts`, `src/lib/stores.ts` | TanStack Query hooks for saved work; TanStack Stores for preferences, setup and sign-in |
-| `src/components/lesson` | The lesson: `store.ts` holds the open lesson, forks and progress |
+| `src/server/tryout.ts` | Plays every interactive to the end in headless Chrome before it is saved. Needs Chrome (`CHROME_BIN`) |
+| `.claude/skills/forklore-interactive` | The rules Claude follows for an interactive, and the page it runs in. The app reads both |
+| `src/components/document` | The unfolding lesson, and Ask Twig |
+| `src/components/lesson` | The older eight-step lesson, still used for papers and for lessons saved before: `store.ts` holds the open lesson, forks and progress |
 | `src/components/art` | Pixel landscape and mascot, both drawn in code |
-| `src/data/demo.json`, `public/demo` | The finished lesson at `/demo` and its recorded voice |
+| `src/data/cache-lesson.json` | The lesson at `/demo` |
+| `src/data/demo.json`, `public/demo` | The older demo lesson and its recorded voice. No page shows it now |
 | `supabase/migrations` | Tables and access rules |
 
 ## Limits to know about

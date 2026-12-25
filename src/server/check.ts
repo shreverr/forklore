@@ -1,7 +1,8 @@
 // Nothing the AI writes reaches a learner until it has been through here.
 import type { z } from 'zod';
 import { findQuote, formula, sameNumber } from '@/lib/logic';
-import type { Lesson as LessonSchema, Lesson } from '@/lib/schemas';
+import type { Block, Doc, Quiz } from '@/lib/interactive';
+import type { Draft, Lesson as LessonSchema, Lesson } from '@/lib/schemas';
 
 type Choice = { options?: string[]; right?: number };
 type Kind = 'choice' | 'number' | 'text';
@@ -68,27 +69,59 @@ export function checkLesson(raw: z.infer<typeof LessonSchema>, pages: string[] |
 export type Solver = (questions: { id: string; question: string; options?: string[] }[], taught: string) => Promise<{ answers: { id: string; answer: string }[] }>;
 type Entry = { id: string; kind: Kind; q: Answerable & { q: string } };
 
-/** Solve the quiz again without the answer key. A second model answers; where it disagrees, Claude decides afresh. Changes the lesson in place. */
-export async function blindCheck(l: Lesson, second: Solver, third: Solver): Promise<string[]> {
+/** Solves questions again without the answer key, and returns those whose key is in doubt. A second model answers; where it disagrees, Claude decides afresh. */
+async function disputed(qs: Entry[], taught: string, second: Solver, third: Solver): Promise<Entry[]> {
   const LETTERS = 'ABCDEFGH';
-  const taught = [...l.terms.map(t => `${t.word}: ${t.meaning}`), ...l.read.map(r => r.text), ...l.practise.worked.steps].join('\n');
-  const qs: Entry[] = [], add = (id: string, kind: Kind, q: Entry['q'] | null) => { if (q && kind !== 'text') qs.push({ id, kind, q }); };
-  l.quiz.forEach((q, i) => { add(`q${i}`, q.kind, q); add(`a${i}`, q.kind, q.alt); });
-  const alone = l.practise.alone;
-  if (alone?.kind === 'number') add('p', 'number', { q: alone.task, answer: alone.answer });
   if (!qs.length) return [];
-
   const disagree = async (list: Entry[], solver: Solver) => {
     const { answers } = await solver(list.map(({ id, kind, q }) => ({ id, question: q.q, ...(kind === 'choice' && { options: q.options!.map((o, i) => `${LETTERS[i]}. ${o}`) }) })), taught);
     const by = new Map(answers.map(a => [a.id, a.answer]));
     return list.filter(({ id, kind, q }) => !(kind === 'choice' ? String(by.get(id)).trim()[0] === LETTERS[q.right!] : sameNumber(by.get(id), q.answer)));
   };
-  let doubt = await disagree(qs, second).catch((e: Error) => { console.error('second solver:', e.message); return qs; });
-  if (doubt.length) doubt = await disagree(doubt, third).catch((e: Error) => { if (doubt.length === qs.length) throw e; console.error('third solver:', e.message); return doubt; });   // no tie-break, so the disputed ones go
+  const doubt = await disagree(qs, second).catch((e: Error) => { console.error('second solver:', e.message); return qs; });
+  if (!doubt.length) return doubt;
+  return disagree(doubt, third).catch((e: Error) => { if (doubt.length === qs.length) throw e; console.error('third solver:', e.message); return doubt; });   // no tie-break, so the disputed ones go
+}
+
+/** Checks the answer keys of a lesson in eight steps. Changes the lesson in place. */
+export async function blindCheck(l: Lesson, second: Solver, third: Solver): Promise<string[]> {
+  const taught = [...l.terms.map(t => `${t.word}: ${t.meaning}`), ...l.read.map(r => r.text), ...l.practise.worked.steps].join('\n');
+  const qs: Entry[] = [], add = (id: string, kind: Kind, q: Entry['q'] | null) => { if (q && kind !== 'text') qs.push({ id, kind, q }); };
+  l.quiz.forEach((q, i) => { add(`q${i}`, q.kind, q); add(`a${i}`, q.kind, q.alt); });
+  const alone = l.practise.alone;
+  if (alone?.kind === 'number') add('p', 'number', { q: alone.task, answer: alone.answer });
+  const doubt = await disputed(qs, taught, second, third);
   const bad = new Set(doubt.map(d => d.id));
   l.quiz.forEach((q, i) => { if (bad.has(`a${i}`)) q.alt = null; });
   l.quiz = l.quiz.filter((_, i) => !bad.has(`q${i}`));
   if (bad.has('p')) l.practise.alone = null;
   if (l.quiz.length < 3) throw Error('too few quiz questions survived checking');
+  return doubt.map(d => `answer key disputed: ${d.q.q}`);
+}
+
+/** Turns a draft into a document, leaving out blocks that cannot work. Interactives are still only briefs. */
+export function checkDraft(raw: z.infer<typeof Draft>): { doc: Doc; notes: string[] } {
+  const notes: string[] = [];
+  const blocks = raw.blocks.flatMap((b): Block[] => {
+    if (b.kind === 'text' && b.text?.trim()) return [{ kind: 'text', text: b.text }];
+    if (b.kind === 'code' && b.code?.trim()) return [{ kind: 'code', code: b.code, text: b.text ?? '' }];
+    if (b.kind === 'interactive' && b.brief && b.instead) return [{ kind: 'interactive', brief: b.brief, instead: b.instead }];
+    if (b.kind === 'quiz' && b.q && b.why && b.idea && inRange(b)) return [{ kind: 'quiz', idea: b.idea, q: b.q, options: b.options!, right: b.right!, why: b.why, alt: b.alt && inRange(b.alt) ? b.alt : null }];
+    notes.push(`left out an empty or broken ${b.kind}`); return [];
+  });
+  if (blocks[0]?.kind !== 'text') throw Error('it does not open with text');
+  if (!blocks.some(b => b.kind === 'interactive')) throw Error('it has no interactive with a brief and an "instead"');
+  if (!blocks.some(b => b.kind === 'quiz')) throw Error('it has no quiz with an idea, options, a valid answer and a reason');
+  return { doc: { title: raw.title, promise: raw.promise, cast: raw.cast, blocks, can: raw.can, sources: (raw.sources ?? []).filter(s => /^https?:\/\//.test(s.url)).slice(0, 5) }, notes };
+}
+
+/** Checks the answer keys of a document. Changes it in place. */
+export async function checkKeys(doc: Doc, second: Solver, third: Solver): Promise<string[]> {
+  const taught = doc.blocks.map(b => (b.kind === 'text' ? b.text : b.kind === 'code' ? `${b.code}\n${b.text}` : 'instead' in b ? b.instead : '')).join('\n'), quizzes = doc.blocks.filter((b): b is Quiz => b.kind === 'quiz');
+  const doubt = await disputed(quizzes.flatMap((q, i): Entry[] => [{ id: `q${i}`, kind: 'choice', q }, ...(q.alt ? [{ id: `a${i}`, kind: 'choice' as const, q: q.alt }] : [])]), taught, second, third);
+  const bad = new Set(doubt.map(d => d.id)), gone = new Set<Block>(quizzes.filter((_, i) => bad.has(`q${i}`)));
+  quizzes.forEach((q, i) => { if (bad.has(`a${i}`)) q.alt = null; });
+  doc.blocks = doc.blocks.filter(b => !gone.has(b));
+  if (gone.size === quizzes.length) throw Error('no quiz survived checking');
   return doubt.map(d => `answer key disputed: ${d.q.q}`);
 }

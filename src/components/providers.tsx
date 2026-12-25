@@ -19,7 +19,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           {children}
           <SignIn />
           <TranslatingPill />
-          <Toaster theme="dark" position="top-center" toastOptions={{ classNames: { toast: '!rounded-md !border-input !bg-popover !text-foreground !font-sans' } }} />
+          <Toaster theme="light" position="top-center" toastOptions={{ classNames: { toast: '!rounded-md !border-input !bg-popover !text-foreground !font-sans' } }} />
         </TooltipProvider>
       </MotionConfig>
     </QueryClientProvider>

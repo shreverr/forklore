@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type { Lang } from '@/lib/langs';
 import { soundTranslation } from '@/server/sound';
 import { formula, num, sameNumber, mark, nextIdea, skillMap, nextGap, byIdea, findQuote, unmark, remark, tagged, pieces } from '@/lib/logic';
+import { cardsOf, fromTranslation, interactivePage, marksOf, steps, toTranslate, UI } from '@/lib/interactive';
+import { checkDraft } from '@/server/check';
 
 test('formulas', () => {
   const f = (s: string, v: Record<string, number> = {}) => formula(s, Object.keys(v))(v);
@@ -48,4 +50,31 @@ test('a translation must keep its numbers and be in the right script', () => {
   assert.ok(ok('There are 4,096 rows in this table.', 'इस table में 4096 rows हैं।')); assert.ok(!ok('There are 4,096 rows in this table.', 'इस table में 496 rows हैं।'));
   assert.ok(ok('The group got seventy one percent right in two weeks.', 'group ने 2 weeks में 71 percent सही किया।')); assert.ok(!ok('The group got seventy one percent right.', 'group ने 70 percent सही किया।'));
   assert.ok(!ok('This sentence was not translated at all.', 'This sentence was not translated at all.')); assert.ok(!ok('This sentence is meant to be in Tamil.', 'यह sentence Hindi में है।', 'ta-IN')); assert.ok(ok('LoRA', 'LoRA')); assert.ok(!ok('Hello', undefined));
+});
+test('generated code cannot break out of its page', () => {
+  const page = interactivePage({ words: { a: '</script><b>/*CODE*/' }, code: "x('</SCRIPT><!--<script>')" }, UI, '<script id="data">/*DATA*/</script><script>/*CODE*/</script>');
+  assert.equal(page.match(/<\/script/gi)?.length, 2); assert.equal(page.match(/<script/gi)?.length, 2); assert.ok(!page.includes('<!--'));
+  assert.equal(JSON.parse(page.match(/id="data">(.*?)<\/script>/)![1]).words.a, '</script><b>/*CODE*/');
+});
+test('each step of a lesson ends with something to do', () => {
+  const kinds = (s: string) => steps([...s].map(kind => ({ kind: { t: 'text', c: 'code', i: 'interactive', q: 'quiz' }[kind]! }))).map(x => [x.from, x.blocks.length]);
+  assert.deepEqual(kinds('tcitiqqt'), [[0, 3], [3, 2], [5, 1], [6, 1], [7, 1]]); assert.deepEqual(kinds('ti'), [[0, 2]]);
+});
+test('words keep their values through a translation, or stay English', () => {
+  assert.equal(toTranslate('Moved: {n} of {all}'), 'Moved: [n] of [all]');
+  assert.equal(fromTranslation('Moved: {n} of {all}', '[all] में से [n] हटे'), '{all} में से {n} हटे');
+  assert.equal(fromTranslation('Moved: {n}', 'हटे'), 'Moved: {n}'); assert.equal(fromTranslation('Hi', undefined), 'Hi');
+});
+const quiz = (idea: string, right = 0) => ({ kind: 'quiz' as const, idea, q: `${idea}?`, options: ['a', 'b'], right, why: 'w', alt: null });
+test('answers become marks and review cards in the same order, and a skipped question counts as not shown', () => {
+  const doc = { title: 'T', blocks: [{ kind: 'text' as const, text: 't' }, quiz('One'), quiz('Two', 1), quiz('Three')] };
+  assert.deepEqual(marksOf(doc, { 1: 0, 2: 0 }).map(m => [m.idea, m.ok]), [['One', true], ['Two', false], ['Three', false]]);
+  assert.deepEqual(cardsOf(doc).map(c => c.idea), ['One', 'Two', 'Three']);
+  const twice = { title: 'T', blocks: [quiz('One'), { ...quiz('One'), q: 'Again?' }] };
+  assert.deepEqual([marksOf(twice, { 0: 0 }).map(m => m.ok), cardsOf(twice, { 0: 0 }).map(c => c.q)], [[false], ['Again?']], 'two questions on one idea make one mark, and the missed one comes back');
+});
+test('a draft loses its broken blocks, and a draft with nothing to do is rejected', () => {
+  const raw = { title: 'T', promise: 'p', cast: [], can: ['a', 'b'], sources: [{ title: 'x', url: 'javascript:1' }], blocks: [{ kind: 'text' as const, text: 'Hello.' }, { kind: 'interactive' as const, brief: 'b', instead: 'i' }, { kind: 'interactive' as const, brief: 'no instead' }, quiz('One'), quiz('Bad', 9)].map(b => ({ ...b, alt: undefined })) };
+  const { doc, notes } = checkDraft(raw); assert.deepEqual(doc.blocks.map(b => b.kind), ['text', 'interactive', 'quiz']); assert.equal(notes.length, 2); assert.equal(doc.sources!.length, 0);
+  assert.throws(() => checkDraft({ ...raw, blocks: raw.blocks.filter(b => b.kind !== 'interactive') }), /no interactive/);
 });

@@ -26,13 +26,13 @@ export function SignIn() {
       <DialogContent className="max-w-sm gap-5 p-7">
         <Twig className="h-14 w-auto justify-self-start" />
         <div>
-          <DialogTitle className="font-pixel text-2xl font-normal">Save your progress</DialogTitle>
+          <DialogTitle className="text-2xl font-medium">Save your progress</DialogTitle>
           <DialogDescription className="mt-2 text-[15px]">Your goal, lessons and reviews need a place to live.</DialogDescription>
         </div>
         <Button size="lg" className="w-full text-base" busy={guest.isPending} onClick={() => guest.mutate()}>{!guest.isPending && <UserRound />}Continue as guest</Button>
         <div className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or keep it on every device</div>
         {link.isSuccess
-          ? <p role="status" className="flex gap-3 border border-mint/40 bg-mint/10 p-3 text-sm"><MailCheck className="size-5 shrink-0 text-mint" />Check your inbox and open the link. What you typed is saved here.</p>
+          ? <p role="status" className="rounded-lg flex gap-3 border border-mint/40 bg-mint/10 p-3 text-sm"><MailCheck className="size-5 shrink-0 text-mint" />Check your inbox and open the link. What you typed is saved here.</p>
           : <form className="flex gap-2" onSubmit={e => { e.preventDefault(); link.mutate(); }}>
               <input type="email" required autoComplete="email" aria-label="Email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base" />
               <Button type="submit" variant="secondary" size="icon" busy={link.isPending} aria-label="Email me a sign-in link">{!link.isPending && <ArrowRight />}</Button>

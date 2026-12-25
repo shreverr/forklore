@@ -56,6 +56,20 @@ export const Lesson = z.object({
   can: z.array(text).min(2).max(4),
   sources: z.array(z.object({ title: text, url: text })).optional(),
 });
+/** A lesson as a document. One flat shape for every block, because models fill it more reliably than a union. server/check.ts sorts them out. */
+export const Draft = z.object({
+  title: text, promise: text,
+  cast: z.array(z.object({ thing: text, colour: z.enum(['coral', 'green', 'purple', 'amber']) })).max(4),
+  blocks: z.array(z.object({
+    kind: z.enum(['text', 'code', 'interactive', 'quiz']),
+    text: text.optional(), code: text.optional(), brief: text.optional(), instead: text.optional(),
+    idea: text.optional(), q: text.optional(), options: z.array(text).optional(), right: z.number().int().optional(), why: text.optional(),
+    alt: z.object({ q: text, options: z.array(text), right: z.number().int() }).optional(),
+  })).min(6).max(24),
+  can: z.array(text).min(2).max(4),
+  sources: z.array(z.object({ title: text, url: text })).optional(),
+});
+export const Interactive = z.object({ design: text, words: z.array(z.object({ key: text, text })), code: text });
 export const Feedback = z.object({ right: text, missing: text, wrong: text });
 export const Grade = z.object({ ok: z.boolean() });
 export const Answers = z.object({ answers: z.array(z.object({ id: text, answer: text })) });

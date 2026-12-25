@@ -45,7 +45,7 @@ function Loaded({ c }: { c: CourseRow }) {
     <>
       <header className="mb-7 sm:mb-10">
         <div className="flex items-start justify-between gap-4">
-          <h1 className="font-pixel text-[clamp(26px,4.6vw,44px)] leading-[1.12]">{goal.title}</h1>
+          <h1 className="font-medium tracking-tight text-[clamp(26px,4.6vw,44px)] leading-[1.12]">{goal.title}</h1>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Course options"><MoreVertical className="size-5" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
@@ -57,7 +57,7 @@ function Loaded({ c }: { c: CourseRow }) {
         </div>
         <p className="mt-3 flex max-w-3xl gap-3 leading-7 sm:mt-4 sm:text-lg"><Flag className="mt-1 size-5 shrink-0 text-gold" />{goal.can}</p>
         <p className="mt-2 flex max-w-3xl gap-3 leading-7 text-muted-foreground max-sm:hidden"><Wrench className="mt-1 size-5 shrink-0" />{goal.project}</p>
-        <div className="mt-5 flex max-w-xl items-center gap-4 sm:mt-6"><Meter value={done} max={c.syllabus.length} cells={c.syllabus.length} on="bg-mint" className="flex-1" /><span className="font-mono text-sm text-muted-foreground">{done}/{c.syllabus.length}</span></div>
+        <div className="mt-5 flex max-w-xl items-center gap-4 sm:mt-6"><Meter value={done} max={c.syllabus.length} on="bg-mint" className="flex-1" /><span className="font-mono text-sm text-muted-foreground">{done}/{c.syllabus.length}</span></div>
       </header>
 
       <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -69,8 +69,8 @@ function Loaded({ c }: { c: CourseRow }) {
               return (
                 <li key={c.syllabus[i].id} className="relative flex gap-4 pb-4 sm:gap-6">
                   {!last && <span aria-hidden="true" className={cn('absolute top-12 bottom-0 left-[21px] w-0.5', fin ? 'bg-mint' : 'bg-[repeating-linear-gradient(var(--input)_0_3px,transparent_3px_8px)]')} />}
-                  <span aria-hidden="true" className={cn('notch relative mt-3 grid size-11 shrink-0 place-items-center font-pixel text-lg', fin ? 'bg-mint text-primary-foreground' : now ? 'bg-gold text-primary-foreground' : 'bg-secondary text-muted-foreground')}>{fin ? <Check className="size-5" /> : last ? <Hammer className="size-5" /> : i + 1}</span>
-                  <div className={cn('group relative min-w-0 flex-1 border p-4 transition-colors sm:p-5', now ? 'border-violet bg-[#2c203c]' : 'border-transparent hover:border-border hover:bg-card')}>
+                  <span aria-hidden="true" className={cn('relative rounded-full mt-3 grid size-11 shrink-0 place-items-center font-medium tracking-tight text-lg', fin ? 'bg-mint text-primary-foreground' : now ? 'bg-gold text-foreground' : 'bg-secondary text-muted-foreground')}>{fin ? <Check className="size-5" /> : last ? <Hammer className="size-5" /> : i + 1}</span>
+                  <div className={cn('rounded-[20px] group relative min-w-0 flex-1 border p-4 transition-colors sm:p-5', now ? 'border-transparent bg-muted' : 'border-transparent hover:border-border hover:bg-card')}>
                     <div className="flex items-start gap-2">
                       <h3 className="min-w-0 flex-1 pt-1 text-lg leading-7 font-medium"><Link href={open(i)} className="after:absolute after:inset-0">{s.title}</Link></h3>
                       <DropdownMenu>
@@ -98,8 +98,8 @@ function Loaded({ c }: { c: CourseRow }) {
           <Add id={c.id} />
         </section>
         <aside className="grid content-start gap-10">
-          <section><h2 className="mb-1 font-pixel text-xl">Your map</h2><p className="mb-4 text-sm leading-6 text-muted-foreground">Quizzes update this. You can too.</p><SkillMap stack skills={sorted} onChange={(k, v) => edit.mutate({ skills: { ...c.skills, [k]: v } })} /></section>
-          {!!goal.skipped?.length && <section><h2 className="mb-4 font-pixel text-xl">Left out on purpose</h2><ul className="grid gap-4">{goal.skipped.map((s, i) => <li key={i} className="flex gap-3 leading-6"><MinusCircle className="mt-1 size-4 shrink-0 text-muted-foreground" /><span>{s.topic}<span className="block text-sm text-muted-foreground">{s.why}</span></span></li>)}</ul></section>}
+          <section><h2 className="mb-1 font-medium tracking-tight text-xl">Your map</h2><p className="mb-4 text-sm leading-6 text-muted-foreground">Quizzes update this. You can too.</p><SkillMap stack skills={sorted} onChange={(k, v) => edit.mutate({ skills: { ...c.skills, [k]: v } })} /></section>
+          {!!goal.skipped?.length && <section><h2 className="mb-4 font-medium tracking-tight text-xl">Left out on purpose</h2><ul className="grid gap-4">{goal.skipped.map((s, i) => <li key={i} className="flex gap-3 leading-6"><MinusCircle className="mt-1 size-4 shrink-0 text-muted-foreground" /><span>{s.topic}<span className="block text-sm text-muted-foreground">{s.why}</span></span></li>)}</ul></section>}
           {c.upload_id && <p className="flex items-center gap-2 text-sm text-muted-foreground"><FileText className="size-4" />Taught from your file</p>}
         </aside>
       </div>
@@ -111,7 +111,7 @@ function Add({ id }: { id: string }) {
   const [text, setText] = useState(''), add = useMutation({ mutationFn: () => addLesson(id, text.trim()), onSuccess: () => { setText(''); toast.success('Added before your project.'); } });
   return (
     <form className="mt-2 flex items-center gap-4 sm:gap-6" onSubmit={e => { e.preventDefault(); if (text.trim()) add.mutate(); }}>
-      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center border border-dashed border-input text-muted-foreground"><Plus className="size-5" /></span>
+      <span aria-hidden="true" className="rounded-lg grid size-11 shrink-0 place-items-center border border-dashed border-input text-muted-foreground"><Plus className="size-5" /></span>
       <input aria-label="Add a lesson on" value={text} onChange={e => setText(e.target.value)} maxLength={120} placeholder="Add a lesson on…" className={cn(field, 'h-11')} />
       <Button type="submit" variant="secondary" disabled={!text.trim()} busy={add.isPending}>Add</Button>
     </form>
@@ -128,7 +128,7 @@ function ChangeGoal({ c, can, done, children }: { c: CourseRow; can: string; don
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-lg gap-4 p-7">
-        <DialogTitle className="font-pixel text-2xl font-normal">Change the goal</DialogTitle>
+        <DialogTitle className="text-2xl font-medium">Change the goal</DialogTitle>
         <DialogDescription className="text-base">Finished lessons stay. The rest is planned again.</DialogDescription>
         <textarea aria-label="Goal" value={text} onChange={e => setText(e.target.value)} maxLength={1000} rows={4} className={cn(field, 'py-3 leading-7')} />
         <Button className="justify-self-start" busy={plan.isPending} disabled={!text.trim()} onClick={() => plan.mutate()}>{plan.isPending ? 'Planning' : 'Plan again'}</Button>
