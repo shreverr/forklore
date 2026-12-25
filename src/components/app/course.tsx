@@ -27,7 +27,7 @@ export function Course({ id }: { id: string }) {
   if (q.isError) return <Failed message={q.error.message} retry={() => { void q.refetch(); }} />;
   if (q.data === undefined) return <div aria-busy="true" className="grid gap-4"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-24" /><Skeleton className="h-72" /></div>;
   if (!q.data) return <Failed message="This course was deleted, or it belongs to another account."><Button asChild><Link href="/home">Go home</Link></Button></Failed>;
-  return <Loaded c={q.data} />;
+  return <Loaded key={q.data.id} c={q.data} />;
 }
 
 function Loaded({ c }: { c: CourseRow }) {
@@ -40,7 +40,9 @@ function Loaded({ c }: { c: CourseRow }) {
     edit.mutate({ syllabus: c.syllabus.filter(x => x !== s), goal: { ...c.goal, skipped: [...(c.goal.skipped ?? []), { topic: s.title, why: 'You chose to skip this lesson.' }] } });
     toast(`Skipped “${plan[i].title}”.`, { description: hurt.length ? `These build on it: ${hurt.join(', ')}.` : undefined, action: { label: 'Undo', onClick: () => edit.mutate(was) } });
   };
-  const sorted = Object.fromEntries((['new', 'shaky', 'solid'] as const).flatMap(l => Object.entries(c.skills).filter(([, v]) => v === l))) as Skills;
+  // Weakest first, settled when the page opens. Sorting again on every tap would move the row away and put another under the pointer.
+  const [order] = useState(() => (['new', 'shaky', 'solid'] as const).flatMap(l => Object.keys(c.skills).filter(k => c.skills[k] === l)));
+  const sorted: Skills = Object.fromEntries([...new Set([...order, ...Object.keys(c.skills)])].filter(k => k in c.skills).map(k => [k, c.skills[k]]));
   return (
     <>
       <header className="mb-7 sm:mb-10">

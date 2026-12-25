@@ -21,7 +21,7 @@ export function SkillMap({ skills, onChange, stack }: { skills: Skills; onChange
           <span className="leading-6">{names[i]}</span>
           <span role="group" aria-label={`Level for ${names[i]}`} className="rounded-lg flex shrink-0 self-start border border-input">
             {LEVELS.map(l => { const { name, icon: Icon, on } = SKILL[l], me = skills[idea] === l; return (
-              <button key={l} type="button" aria-pressed={me} onClick={() => onChange(idea, l)} className={cn('flex h-9 items-center gap-1.5 px-2.5 text-sm transition-colors pointer-coarse:h-11', me ? cn(on, 'font-medium') : 'text-muted-foreground hover:bg-accent hover:text-foreground')}><Icon className="size-4" />{name}</button>
+              <button key={l} type="button" aria-pressed={me} onClick={() => onChange(idea, l)} className={cn('flex h-9 items-center gap-1.5 px-2.5 text-sm transition-colors first:rounded-l-[13px] last:rounded-r-[13px] pointer-coarse:h-11', me ? cn(on, 'font-medium') : 'text-muted-foreground hover:bg-accent hover:text-foreground')}><Icon className="size-4" />{name}</button>
             ); })}
           </span>
         </li>
