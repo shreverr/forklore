@@ -1,0 +1,36 @@
+// Typed calls to our own server. Names, inputs and results come from server/actions.ts.
+import type { z } from 'zod';
+import type { Actions } from '@/server/actions';
+import type { Upload } from '@/app/api/upload/route';
+import { supabase } from './supabase';
+
+type Name = keyof Actions;
+type Input<K extends Name> = z.input<Actions[K]['input']>;
+type Output<K extends Name> = Awaited<ReturnType<Actions[K]['run']>>;
+
+async function post(path: string, body: BodyInit, type: string): Promise<Response> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw Error('Please sign in first.');
+  const r = await fetch(`/api/${path}`, { method: 'POST', headers: { authorization: `Bearer ${session.access_token}`, 'content-type': type }, body })
+    .catch(() => { throw Error('The server did not answer. Check the connection and try again.'); });
+  if (!r.ok) throw Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Please try again.');
+  return r;
+}
+const send = <K extends Name>(name: K, input: Input<K>) => post(name, JSON.stringify(input), 'application/json');
+
+export const api = async <K extends Exclude<Name, 'tts' | 'peek' | 'ask'>>(name: K, input: Input<K>): Promise<Output<K>> => (await send(name, input)).json();
+export const speech = async (input: Input<'tts'>): Promise<Blob> => (await send('tts', input)).blob();
+export const upload = async (file: File): Promise<Upload> => (await post(`upload?${new URLSearchParams({ name: file.name, lang: 'en-IN' })}`, file, 'application/octet-stream')).json();
+export const transcribe = async (audio: Blob): Promise<{ text: string }> => (await post('stt', audio, audio.type)).json();
+
+/** The model sometimes repeats the clicked words with the tag they came in. */
+export const tidy = (t: string) => t.replace(/<(notes|passage|learner|paper)>[^<]*<\/\1>\s*/g, '').replace(/<\/?(notes|passage|learner|paper)>/g, '').replace(/^<[^>]*$/, '');
+
+/** Quick answers arrive word by word. onText gets everything so far. */
+export async function stream<K extends 'peek' | 'ask'>(name: K, input: Input<K>, onText: (all: string) => void): Promise<string> {
+  const r = await send(name, input), reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let all = '';
+  for (;;) { const { done, value } = await reader.read(); if (done) break; all += value; onText(tidy(all)); }
+  if (!all) throw Error('No answer came back. Please try again.');
+  return tidy(all);
+}

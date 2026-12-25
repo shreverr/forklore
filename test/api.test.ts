@@ -1,0 +1,85 @@
+// Every route against local Supabase, with stand-ins for Claude and Sarvam. Needs `supabase start` and .env.
+import { afterAll, mock, setDefaultTimeout, test } from 'bun:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createClient } from '@supabase/supabase-js';
+import { PDFDocument } from 'pdf-lib';
+import type { Lesson } from '@/lib/schemas';
+import { fakeSarvam, seen } from './fakes/sarvam';
+
+setDefaultTimeout(30000);
+const cache = mkdtempSync(join(tmpdir(), 'fl-test-'));
+Object.assign(process.env, { CLAUDE_BIN: join(import.meta.dir, 'fakes/claude.ts'), SARVAM_URL: 'http://127.0.0.1:4189', SARVAM_API_KEY: 'test', CACHE_DIR: cache, DAILY_LESSONS: '1', FAKE_DELAY: '50' });
+await mock.module('server-only', () => ({}));   // the marker package refuses to load outside a server bundle
+const action = await import('@/app/api/[action]/route'), upload = await import('@/app/api/upload/route'), stt = await import('@/app/api/stt/route');
+
+const U = process.env.NEXT_PUBLIC_SUPABASE_URL!, K = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, fake = fakeSarvam(4189);
+type Person = { c: ReturnType<typeof createClient<any>>; id: string; token: string };
+const people: Person[] = [];
+const person = async (): Promise<Person> => { const c = createClient<any>(U, K, { auth: { persistSession: false } }), { data, error } = await c.auth.signInAnonymously(); if (error) throw error; const p = { c, id: data.user!.id, token: data.session!.access_token }; people.push(p); return p; };
+const post = (p: { token: string } | null, name: string, body: object | Buffer): Promise<Response> => {
+  const req = new Request(`http://localhost/api/${name}`, { method: 'POST', headers: p ? { authorization: `Bearer ${p.token}` } : {}, body: Buffer.isBuffer(body) ? new Uint8Array(body) : JSON.stringify(body) }), route = name.split('?')[0];
+  return route === 'upload' ? upload.POST(req) : route === 'stt' ? stt.POST(req) : action.POST(req, { params: Promise.resolve({ action: route }) });
+};
+const course = async (p: Person, extra = {}) => { const { data, error } = await p.c.from('courses').insert({ title: 'T', goal: { can: 'x' }, syllabus: [{ id: 'compound', title: 'Compound growth' }], ...extra }).select().single(); assert.ifError(error); return data; };
+const visible = async (p: Person, table: string) => (await p.c.from(table).select('id')).data!.length;
+afterAll(async () => { for (const p of people) await p.c.rpc('delete_me'); fake.close(); fake.closeAllConnections(); rmSync(cache, { recursive: true, force: true }); });
+
+test('no session, no service', async () => {
+  for (const n of ['translate', 'lesson', 'peek', 'upload']) assert.equal((await post(null, n, {})).status, 401, n);
+  assert.equal((await post({ token: 'junk' }, 'lesson', {})).status, 401);
+  const p = await person();
+  assert.equal((await post(p, 'constructor', {})).status, 404);
+  assert.equal((await post(p, 'questions', { goal: '' })).status, 400);
+});
+
+test('a lesson is checked, stored once, and private to its owner', async () => {
+  const a = await person(), b = await person(), c = await course(a), ask = () => post(a, 'lesson', { course_id: c.id, key: 'compound' }).then(r => r.json());
+  const [one, two] = await Promise.all([ask(), ask()]); assert.equal(one.id, two.id, 'two requests share one job');
+  const l = one.data as Lesson;
+  assert.deepEqual(l.quiz.map(q => q.idea), ['Compounding', 'Rate', 'Principal', 'Time'], 'the disputed answer key is dropped');
+  assert.equal(l.explore!.outputs!.length, 1, 'unsafe formula dropped'); assert.equal(l.sources!.length, 1, 'javascript: link dropped');
+  assert.ok(l.read.at(-1)!.text.endsWith('better rate.'), 'mark without a fork becomes plain text'); assert.ok(l.read[0].text.includes('{rate|rate}'));
+  assert.ok(l.video[0].scene.edges!.every(e => e.to !== 'zzz') && !l.video[0].lines[2].show.includes('ghost'));
+  assert.equal((await post(b, 'lesson', { course_id: c.id, key: 'compound' })).status, 404);
+  for (const t of ['courses', 'lessons', 'reviews', 'uploads']) assert.equal(await visible(b, t), 0, t);
+  assert.ok((await b.c.from('lessons').insert({ course_id: c.id, key: 'x', data: {} })).error, 'cannot attach to another person’s course');
+  assert.ok((await b.c.from('courses').insert({ user_id: a.id, title: 'x', goal: {} })).error, 'cannot write as someone else');
+  assert.equal((await b.c.from('courses').delete().eq('id', c.id).select()).data!.length, 0);
+  assert.equal((await createClient(U, K).from('courses').select('id')).data, null, 'signed-out visitors see nothing');
+  const d = await course(a, { title: 'second' }), over = await post(a, 'lesson', { course_id: d.id, key: 'compound' }); assert.equal(over.status, 429); assert.match((await over.json()).error, /free limit/);
+  assert.equal((await post(a, 'lesson', { course_id: c.id, key: 'compound' })).status, 200, 'existing lessons stay open at the limit');
+});
+
+test('a paper: pages in order, quotes checked against the text', async () => {
+  const p = await person(), pdf = await PDFDocument.create(); for (let i = 0; i < 3; i++) pdf.addPage();
+  const r = await post(p, 'upload?name=paper.pdf', Buffer.from(await pdf.save())), up = await r.json(); assert.equal(r.status, 200, up.error);
+  assert.deepEqual([up.overview.did.page, up.overview.found.page, up.unread], [2, 0, [3]]);
+  const { data } = await p.c.from('uploads').select('pages').single(); assert.equal(data!.pages[0], 'Low-rank adaptation of large models\n\nSecond block.');
+  const c = await course(p, { upload_id: up.id }), l = (await (await post(p, 'lesson', { course_id: c.id, key: 'compound' })).json()).data as Lesson;
+  assert.deepEqual(l.read.map(x => [x.label, x.page]), [['paper', 2], ['background', undefined], ['comment', undefined]], 'the invented quote is gone');
+  await p.c.from('uploads').delete().eq('id', up.id); assert.equal(await visible(p, 'lessons'), 0, 'deleting a file deletes its lessons');
+  assert.equal((await post(p, 'upload?name=x.exe', Buffer.from('hi'))).status, 400);
+});
+
+test('long PDFs are read in parts of 20 pages', async () => {
+  const p = await person(), pdf = await PDFDocument.create(); for (let i = 0; i < 45; i++) pdf.addPage();
+  const n = seen.filter(s => s.path.endsWith('/parse')).length; assert.equal((await post(p, 'upload?name=long.pdf', Buffer.from(await pdf.save()))).status, 200);
+  assert.equal(seen.filter(s => s.path.endsWith('/parse')).length - n, 3);
+});
+
+test('translation is batched, kept in order and cached', async () => {
+  const p = await person(), texts = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} about growth.`).concat('42', 'x'.repeat(30) + '. ' + 'Long words here. '.repeat(90)), left = 'This whole sentence was left in English, all 9 words.', count = () => seen.filter(s => s.path === '/translate' || s.b.response_format?.json_schema.name === 'translations').length; texts.push(left);
+  const go = async () => (await (await post(p, 'translate', { texts, lang: 'hi-IN' })).json()).texts, n = count(), out = await go(), used = count() - n;
+  assert.equal(out[7], 'हिं Sentence number 7 about growth.'); assert.equal(out[60], '42'); assert.equal(out[62], 'हिं ' + left, 'Mayura redoes a text the chat model skipped'); assert.ok(out[61].length > 1400); assert.ok(used < 8, `${used} calls`);
+  assert.deepEqual(await go(), out); assert.equal(count() - n, used, 'second time is free');
+});
+
+test('voice in, voice out, quick answers', async () => {
+  const p = await person();
+  assert.ok((await (await post(p, 'tts', { text: 'Hello there', lang: 'ta-IN' })).arrayBuffer()).byteLength > 1000); assert.equal(seen.findLast(s => s.path === '/text-to-speech')!.b.language_code, 'ta-IN');
+  assert.equal((await (await post(p, 'stt', Buffer.alloc(2000))).json()).lang, 'hi-IN');
+  assert.equal(await (await post(p, 'peek', { goal: 'g', lesson: 'l', text: 'rank', passage: 'x', lang: 'hi-IN' })).text(), 'A quick answer <b>from</b> Sarvam.'); assert.match(seen.findLast(s => s.path.includes('chat'))!.b.messages![1].content, /Hindi/);
+});

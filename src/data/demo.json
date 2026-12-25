@@ -1,0 +1,875 @@
+{
+ "course": {
+  "id": "demo",
+  "title": "Fine-tune a small model",
+  "goal": {
+   "title": "Fine-tune a small model",
+   "can": "You will fine-tune a small language model on your support tickets with LoRA.",
+   "project": "A fine-tuned model that drafts replies to ten real tickets.",
+   "included": [
+    "Preparing tickets",
+    "LoRA",
+    "Training",
+    "Checking the result"
+   ],
+   "skipped": [
+    {
+     "topic": "Training from scratch",
+     "why": "You start from a model that exists."
+    }
+   ]
+  },
+  "syllabus": [
+   {
+    "id": "clean",
+    "title": "Make tickets safe to use",
+    "topics": [
+     "Personal data",
+     "Clean pairs"
+    ],
+    "minutes": 15,
+    "makes": "A clean file",
+    "needs": []
+   },
+   {
+    "id": "lora",
+    "title": "How LoRA trains a big model cheaply",
+    "topics": [
+     "Frozen weights",
+     "Two small matrices",
+     "Rank",
+     "Counting trainable numbers"
+    ],
+    "minutes": 20,
+    "makes": "A sum that shows how many numbers you will train",
+    "needs": [
+     "clean"
+    ]
+   },
+   {
+    "id": "train",
+    "title": "Run your first training",
+    "topics": [
+     "Settings",
+     "Loss"
+    ],
+    "minutes": 25,
+    "makes": "A trained adapter",
+    "needs": [
+     "lora"
+    ]
+   }
+  ],
+  "upload_id": null
+ },
+ "row": {
+  "id": "demo",
+  "key": "lora",
+  "data": {
+   "can": [
+    "Explain what LoRA freezes and what it trains",
+    "Calculate the trained numbers for a table from its size and rank",
+    "Spot the rank setting and the trainable count check in a LoRA setup"
+   ],
+   "quiz": [
+    {
+     "q": "You fine-tune on your tickets with LoRA. What happens to the model's original weights?",
+     "alt": {
+      "q": "After LoRA training, which part holds what was learned from your tickets?",
+      "right": 0,
+      "options": [
+       "The small added tables",
+       "The original tables",
+       "The ticket file"
+      ]
+     },
+     "fix": "Picture a printed manual with sticky notes added. You write only on the notes, and read the manual and notes together.",
+     "why": "LoRA freezes the original weights and trains only the added small tables.",
+     "idea": "What LoRA is",
+     "kind": "choice",
+     "hints": [
+      "Think about the word used for the original tables.",
+      "LoRA puts its learning somewhere else.",
+      "Recall which tables training is allowed to change: the originals, or the added B and A."
+     ],
+     "right": 1,
+     "options": [
+      "They are all updated slowly",
+      "They stay as they were",
+      "They are deleted after training",
+      "Half of them are updated"
+     ]
+    },
+    {
+     "q": "A table has 4,000 rows and 1,000 columns. With LoRA at rank 8, how many numbers are trained for it?",
+     "alt": {
+      "q": "A table has 2,000 rows and 500 columns. With LoRA at rank 4, how many numbers are trained?",
+      "accept": [
+       "10,000",
+       "10 000"
+      ],
+      "answer": "10000"
+     },
+     "fix": "B is 4,000 by 8 and A is 8 by 1,000. Count each table's cells and add them.",
+     "why": "8 times (4,000 plus 1,000) is 8 times 5,000, which is 40,000.",
+     "idea": "Counting trainable numbers",
+     "kind": "number",
+     "hints": [
+      "You need two thin tables, not the full one.",
+      "One thin table goes with the rows and the other with the columns.",
+      "Add the rows and columns, then multiply by the rank."
+     ],
+     "accept": [
+      "40,000",
+      "40 000"
+     ],
+     "answer": "40000"
+    },
+    {
+     "q": "What is the name of the setting that decides how thin LoRA's two small tables are?",
+     "alt": {
+      "q": "To give the model more room to change, which LoRA setting would you raise to widen B and A?",
+      "accept": [
+       "the rank",
+       "r",
+       "LoRA rank"
+      ],
+      "answer": "rank"
+     },
+     "fix": "B's number of columns and A's number of rows are the same number. That number has a name.",
+     "why": "The rank is the shared thin width of B and A.",
+     "idea": "Rank",
+     "kind": "text",
+     "hints": [
+      "It is a setting you choose before training.",
+      "In the code it has a one letter name.",
+      "Look back at what r stands for in the settings line."
+     ],
+     "accept": [
+      "the rank",
+      "r",
+      "LoRA rank"
+     ],
+     "answer": "rank"
+    },
+    {
+     "q": "A toy model is one frozen table, 1,000 by 1,000. You train two rank 4 add-ons, one for billing tickets and one for shipping tickets. How many numbers do you store for the model and both add-ons together?",
+     "alt": {
+      "q": "A frozen table is 500 by 500. You keep three rank 2 add-ons for it. How many numbers do you store in total?",
+      "accept": [
+       "256,000",
+       "256 000"
+      ],
+      "answer": "256000"
+     },
+     "fix": "Think of one shared manual and two small sets of notes. Count the manual once and each set of notes separately.",
+     "why": "The table holds 1,000,000. Each add-on holds 4 times 2,000, or 8,000. So the total is 1,016,000.",
+     "idea": "Counting trainable numbers",
+     "kind": "number",
+     "hints": [
+      "The original table only needs to be stored once.",
+      "Each add-on is its own pair of thin tables.",
+      "Find the size of one rank 4 add-on, double it, and add the original table."
+     ],
+     "accept": [
+      "1,016,000",
+      "1 016 000"
+     ],
+     "answer": "1016000"
+    },
+    {
+     "q": "Find the mistake. A teammate says: a 2,000 by 2,000 table at rank 8 means LoRA trains 8 times 2,000 times 2,000, or 32,000,000 numbers. What is the correct count?",
+     "alt": {
+      "q": "A teammate says a 3,000 by 1,000 table at rank 2 needs 6,000,000 trained numbers with LoRA. What is the correct count?",
+      "accept": [
+       "8,000",
+       "8 000"
+      ],
+      "answer": "8000"
+     },
+     "fix": "B pairs the rows with the rank. A pairs the rank with the columns. Count the two tables separately, then add.",
+     "why": "Rows and columns should be added, not multiplied: 8 times 4,000 is 32,000.",
+     "idea": "Counting trainable numbers",
+     "kind": "number",
+     "hints": [
+      "Their answer is bigger than the full table. That cannot be a saving.",
+      "Check how rows and columns should be combined.",
+      "The rows and columns belong to separate thin tables, so add them before using the rank."
+     ],
+     "accept": [
+      "32,000",
+      "32 000"
+     ],
+     "answer": "32000"
+    }
+   ],
+   "read": [
+    {
+     "text": "A language model turns your ticket into a reply using {weights|weights}. They are stored in many tables, and each table is called a {matrix|matrix}. A table with 1,000 rows and 1,000 columns holds 1,000,000 numbers. A model has many such tables. Ordinary {finetune|fine-tuning} can change every number in all of them, which takes a lot of memory.",
+     "label": "background"
+    },
+    {
+     "text": "LoRA takes a different route. The original tables are {frozen|frozen}. Beside a chosen table, LoRA adds two thin tables, called B and A. Multiplied together, they make a table the same size as the original. The model uses the original plus this result. Training changes only B and A.",
+     "label": "background"
+    },
+    {
+     "text": "The thin width is the {rank|rank}, written r. For a table with 1,000 rows and 1,000 columns at rank 8, B has 1,000 rows and 8 columns. A has 8 rows and 1,000 columns. That is 8,000 plus 8,000, so 16,000 numbers to train instead of 1,000,000.",
+     "label": "background"
+    },
+    {
+     "text": "The counting rule for one table is: rank times (rows plus columns). A higher rank gives the model more room to change, but means more numbers to train. There is no single best rank. Start small, such as 8 or 16, then read the replies it drafts for real tickets and compare.",
+     "label": "background"
+    },
+    {
+     "text": "At the start, B is all zeros, so the added part is zero and the model behaves like the original. Training on your cleaned tickets moves B and A away from that. What you save is the small {adapter|adapter}. The original model is still needed to run it, so LoRA does not make the model itself smaller.",
+     "label": "background"
+    }
+   ],
+   "forks": [
+    {
+     "q": "What changes how a model writes its replies?",
+     "id": "weights",
+     "why": "The weights are the numbers in the model's sums, so they shape the output.",
+     "body": [
+      "A model takes text in and does a very long chain of sums on it. The weights are the fixed numbers used in those sums.",
+      "They were set during the model's first training. Change them, or add to them, and the model writes differently."
+     ],
+     "peek": "Weights are the numbers inside a model that shape what it writes. Fine-tuning on your tickets works by changing what some of these numbers do.",
+     "recap": "So LoRA is a careful way of adjusting what the weights do without overwriting them.",
+     "right": 1,
+     "title": "What are weights?",
+     "words": [
+      "weights"
+     ],
+     "options": [
+      "The length of the file name",
+      "The numbers used in its sums"
+     ]
+    },
+    {
+     "q": "How many numbers are in a matrix with 5 rows and 10 columns?",
+     "id": "matrix",
+     "why": "Rows times columns is 5 times 10, which is 50.",
+     "body": [
+      "A table with 3 rows and 4 columns is called a 3 by 4 matrix. It holds 3 times 4, or 12, numbers.",
+      "Two matrices can also be {multiply|multiplied} to make a new one. LoRA relies on this."
+     ],
+     "peek": "A matrix is a table of numbers with rows and columns. To count what you train on your tickets, you only need the sizes of these tables.",
+     "recap": "So a bigger table means many more numbers, which is why LoRA trains thin ones.",
+     "right": 0,
+     "title": "A matrix is a table",
+     "words": [
+      "matrix",
+      "matrices"
+     ],
+     "options": [
+      "50",
+      "15",
+      "510"
+     ]
+    },
+    {
+     "q": "B is 50 by 3 and A is 3 by 70. What size is B times A?",
+     "id": "multiply",
+     "why": "The result takes its rows from B and its columns from A.",
+     "body": [
+      "To multiply B by A, the number of columns in B must match the number of rows in A. In LoRA, that shared number is the rank.",
+      "The result has B's rows and A's columns. So 100 by 2 times 2 by 100 gives a 100 by 100 table."
+     ],
+     "peek": "Multiplying two thin tables can produce one large table. This is how LoRA's small B and A can change a whole big table in your ticket model.",
+     "recap": "So two thin tables can make a change as large as the original table.",
+     "right": 2,
+     "title": "Multiplying two tables",
+     "words": [
+      "multiplied"
+     ],
+     "options": [
+      "3 by 3",
+      "53 by 73",
+      "50 by 70"
+     ]
+    },
+    {
+     "q": "What does fine-tuning start from?",
+     "id": "finetune",
+     "why": "Fine-tuning adjusts an existing model using your examples.",
+     "body": [
+      "You do not build a model from nothing. You start with one that already handles language and nudge it towards your style of reply.",
+      "The nudge happens by changing numbers. Ordinary fine-tuning can change all the original ones. LoRA trains small added ones."
+     ],
+     "peek": "Fine-tuning means training an existing model a bit more on your own examples. Here, those examples are your cleaned support tickets and their replies.",
+     "recap": "So LoRA is one economical way to fine-tune a model you already have.",
+     "right": 1,
+     "title": "What fine-tuning changes",
+     "words": [
+      "fine-tuning",
+      "fine-tune"
+     ],
+     "options": [
+      "An empty model",
+      "A model that already works"
+     ]
+    },
+    {
+     "q": "Are frozen weights still used when the model drafts a reply?",
+     "id": "frozen",
+     "why": "Frozen only means not updated. The model still runs on them.",
+     "body": [
+      "The frozen weights are still used every time the model writes a reply. They just never get edited.",
+      "This saves memory during training, because the computer does not have to keep update information for them."
+     ],
+     "peek": "Frozen means training leaves those numbers exactly as they are. Your ticket training then only has the small add-ons to adjust.",
+     "recap": "So the original model does its usual work while the add-ons learn your style.",
+     "right": 0,
+     "title": "Frozen weights",
+     "words": [
+      "frozen",
+      "freeze"
+     ],
+     "options": [
+      "Yes, they are used but not changed",
+      "No, they are switched off"
+     ]
+    },
+    {
+     "q": "For a 100 by 100 table, how many numbers does LoRA train at rank 2?",
+     "id": "rank",
+     "why": "2 times (100 plus 100) is 400.",
+     "body": [
+      "At rank 8, B has 8 columns and A has 8 rows. At rank 16, both are twice as wide.",
+      "A higher rank allows more complex changes. It does not promise better replies, so compare them on real tickets."
+     ],
+     "peek": "In this lesson, rank is the thin width shared by B and A. It is the main setting that decides how many numbers your ticket fine-tune trains.",
+     "recap": "So rank is your dial between a smaller add-on and more room to change.",
+     "right": 2,
+     "title": "What rank means here",
+     "words": [
+      "rank"
+     ],
+     "options": [
+      "200",
+      "20,000",
+      "400"
+     ]
+    },
+    {
+     "q": "What do you need to draft replies with a saved adapter that has not been merged?",
+     "id": "adapter",
+     "why": "The adapter only holds the changes, so it needs the original model.",
+     "body": [
+      "It is usually a small file compared with the model. To draft replies, you load the original model and then the adapter.",
+      "The adapter can also be merged into the model's weights afterwards, giving one model to run."
+     ],
+     "peek": "The adapter is the saved set of all the B and A tables. It is what your ticket training produces.",
+     "recap": "So keep track of which original model each adapter was trained on.",
+     "right": 1,
+     "title": "The adapter",
+     "words": [
+      "adapter"
+     ],
+     "options": [
+      "The adapter alone",
+      "The original model and the adapter"
+     ]
+    }
+   ],
+   "terms": [
+    {
+     "word": "Weights",
+     "meaning": "The numbers inside a model that decide what text it produces."
+    },
+    {
+     "word": "Frozen",
+     "meaning": "Kept exactly as they are, so training does not change them."
+    },
+    {
+     "word": "Rank",
+     "meaning": "The thin width of LoRA's two small tables, which you choose."
+    }
+   ],
+   "title": "How LoRA trains a big model cheaply",
+   "video": [
+    {
+     "lines": [
+      {
+       "say": "Your support ticket goes into the model, and it passes through tables of numbers. Let's zoom in on just one of those tables.",
+       "show": [
+        "ticket",
+        "w"
+       ]
+      },
+      {
+       "say": "With LoRA, we freeze that original table. Training is not allowed to change a single number in it.",
+       "show": [
+        "w"
+       ]
+      },
+      {
+       "say": "Next to it, we attach a small add-on. The same input goes through both, side by side.",
+       "show": [
+        "ticket",
+        "add"
+       ]
+      },
+      {
+       "say": "The two results are added together, and the model carries on towards its draft reply. Only the small add-on learns from your tickets.",
+       "show": [
+        "sum",
+        "reply",
+        "add"
+       ]
+      }
+     ],
+     "scene": {
+      "kind": "flow",
+      "edges": [
+       {
+        "to": "w",
+        "from": "ticket"
+       },
+       {
+        "to": "add",
+        "from": "ticket"
+       },
+       {
+        "to": "sum",
+        "from": "w"
+       },
+       {
+        "to": "sum",
+        "from": "add"
+       },
+       {
+        "to": "reply",
+        "from": "sum"
+       }
+      ],
+      "parts": [
+       {
+        "id": "ticket",
+        "label": "Ticket text"
+       },
+       {
+        "id": "w",
+        "note": "Frozen, never changes",
+        "label": "Original table"
+       },
+       {
+        "id": "add",
+        "note": "This part trains",
+        "label": "Small add-on"
+       },
+       {
+        "id": "sum",
+        "label": "Add results"
+       },
+       {
+        "id": "reply",
+        "label": "Draft reply"
+       }
+      ]
+     },
+     "title": "Freeze the big table",
+     "question": {
+      "q": "During LoRA training, which numbers change?",
+      "why": "The original table is frozen. All the learning goes into the add-on.",
+      "right": 0,
+      "options": [
+       "Only the ones in the add-on",
+       "All the ones in the original table",
+       "Half of each"
+      ]
+     }
+    },
+    {
+     "lines": [
+      {
+       "say": "Here is the idea as a sum. The table the model now uses starts from W, the original frozen table.",
+       "show": [
+        "new",
+        "eq",
+        "w"
+       ]
+      },
+      {
+       "say": "To W we add a change. The change is built from a tall thin table called B.",
+       "show": [
+        "plus",
+        "b"
+       ]
+      },
+      {
+       "say": "B is multiplied by a short wide table called A. Together they produce a full sized change, from far fewer stored numbers.",
+       "show": [
+        "b",
+        "a"
+       ]
+      },
+      {
+       "say": "B starts as all zeros. So before training, the change is zero, and the new table is exactly the original one.",
+       "show": [
+        "b",
+        "new",
+        "w"
+       ]
+      }
+     ],
+     "scene": {
+      "kind": "equation",
+      "edges": [],
+      "parts": [
+       {
+        "id": "new",
+        "note": "What the model now uses",
+        "label": "New"
+       },
+       {
+        "id": "eq",
+        "note": "is made of",
+        "label": "="
+       },
+       {
+        "id": "w",
+        "note": "Original table, frozen",
+        "label": "W"
+       },
+       {
+        "id": "plus",
+        "note": "plus the change",
+        "label": "+"
+       },
+       {
+        "id": "b",
+        "note": "Tall and thin, trained",
+        "label": "B"
+       },
+       {
+        "id": "a",
+        "note": "Short and wide, trained",
+        "label": "× A"
+       }
+      ]
+     },
+     "title": "Two thin tables",
+     "question": {
+      "q": "Before any training, how will the LoRA model's replies compare with the original model's?",
+      "why": "B is all zeros, so B times A adds nothing to the original table.",
+      "right": 1,
+      "options": [
+       "They will be random nonsense",
+       "They will behave the same",
+       "There will be no replies"
+      ]
+     }
+    },
+    {
+     "lines": [
+      {
+       "say": "Take a table with one thousand rows and one thousand columns. Training all of it means changing one million numbers.",
+       "show": [
+        "full"
+       ]
+      },
+      {
+       "say": "At rank eight, B holds eight thousand numbers and A holds eight thousand. That makes sixteen thousand to train.",
+       "show": [
+        "r8"
+       ]
+      },
+      {
+       "say": "The shortcut is rank times rows plus columns. Here that is eight times two thousand.",
+       "show": [
+        "r8"
+       ]
+      },
+      {
+       "say": "Raise the rank to sixteen and the count becomes thirty two thousand. It is still tiny next to the full table.",
+       "show": [
+        "r16",
+        "full"
+       ]
+      }
+     ],
+     "scene": {
+      "kind": "bars",
+      "unit": "numbers",
+      "edges": [],
+      "parts": [
+       {
+        "id": "full",
+        "note": "1,000 by 1,000",
+        "label": "Full table",
+        "value": 1000000
+       },
+       {
+        "id": "r8",
+        "note": "8 times 2,000",
+        "label": "LoRA rank 8",
+        "value": 16000
+       },
+       {
+        "id": "r16",
+        "note": "16 times 2,000",
+        "label": "LoRA rank 16",
+        "value": 32000
+       }
+      ]
+     },
+     "title": "Count what you train",
+     "question": {
+      "q": "If you double the rank, what happens to the count of trained numbers?",
+      "why": "The count is rank times rows plus columns, so it grows in step with the rank.",
+      "right": 2,
+      "options": [
+       "It stays the same",
+       "It goes up four times",
+       "It doubles"
+      ]
+     }
+    },
+    {
+     "lines": [
+      {
+       "say": "A common tool for this is the PEFT library from Hugging Face. First we load its two LoRA tools.",
+       "show": [
+        "imp"
+       ]
+      },
+      {
+       "say": "In the settings, r is the rank. Lora alpha controls how strongly the change counts. It is divided by the rank.",
+       "show": [
+        "cfg"
+       ]
+      },
+      {
+       "say": "Target modules says which tables get add-ons. The all linear option covers the model's main tables without naming each one.",
+       "show": [
+        "tgt"
+       ]
+      },
+      {
+       "say": "This line wraps your existing model. The original weights are frozen and the small add-ons are attached.",
+       "show": [
+        "wrap"
+       ]
+      },
+      {
+       "say": "Finally, print the trainable count. Check it before training, to confirm that only a small share of the model will change.",
+       "show": [
+        "print"
+       ]
+      }
+     ],
+     "scene": {
+      "kind": "code",
+      "edges": [],
+      "parts": [
+       {
+        "id": "imp",
+        "note": "Load the LoRA tools",
+        "label": "from peft import LoraConfig, get_peft_model"
+       },
+       {
+        "id": "cfg",
+        "note": "Rank, and strength of the change",
+        "label": "config = LoraConfig(r=8, lora_alpha=16,"
+       },
+       {
+        "id": "tgt",
+        "note": "Which tables get add-ons",
+        "label": "    target_modules=\"all-linear\", task_type=\"CAUSAL_LM\")"
+       },
+       {
+        "id": "wrap",
+        "note": "Freeze the model, attach add-ons",
+        "label": "model = get_peft_model(model, config)"
+       },
+       {
+        "id": "print",
+        "note": "Show how much will train",
+        "label": "model.print_trainable_parameters()"
+       }
+      ]
+     },
+     "title": "See it in code",
+     "question": {
+      "q": "The printout says 100 percent of the numbers are trainable. What does that suggest?",
+      "why": "With LoRA, only the add-ons should train, so the share should be small.",
+      "right": 0,
+      "options": [
+       "The original weights are not frozen",
+       "LoRA is set up well"
+      ]
+     }
+    }
+   ],
+   "explain": {
+    "points": [
+     "The original model's numbers are frozen and do not change.",
+     "Two small thin tables are added, and only they learn from the tickets.",
+     "The rank sets how thin they are, so far fewer numbers are trained.",
+     "The original model is still needed to run the result, and the drafted replies must be checked."
+    ],
+    "prompt": "A teammate on your support team asks: how can you train a big model on our tickets without a huge computer? Explain LoRA to them in a few sentences."
+   },
+   "explore": {
+    "why": "The full table grows with rows times columns. LoRA grows with rank times rows plus columns. So the bigger the table, the smaller the share you train.",
+    "kind": "sliders",
+    "says": [
+     {
+      "text": "A very low rank. Cheap to train, but there is less room to change. Test the replies.",
+      "when": "r <= 4"
+     },
+     {
+      "text": "A higher rank. More room to change, and more numbers to train and save.",
+      "when": "r >= 32"
+     },
+     {
+      "text": "A modest rank. A sensible place to start, then judge by the drafted replies.",
+      "when": "1"
+     }
+    ],
+    "task": "Keep rows and columns at 1,000 and slide the rank from 1 to 64. Then make the table bigger and watch the share that LoRA trains.",
+    "vars": [
+     {
+      "id": "d",
+      "max": 4000,
+      "min": 500,
+      "step": 100,
+      "label": "Rows",
+      "value": 1000
+     },
+     {
+      "id": "k",
+      "max": 4000,
+      "min": 500,
+      "step": 100,
+      "label": "Columns",
+      "value": 1000
+     },
+     {
+      "id": "r",
+      "max": 64,
+      "min": 1,
+      "step": 1,
+      "label": "Rank",
+      "value": 8
+     }
+    ],
+    "curve": {
+     "x": "r",
+     "label": "Numbers LoRA trains as rank rises",
+     "formula": "r * (d + k)"
+    },
+    "outputs": [
+     {
+      "unit": "numbers",
+      "label": "Training the full table",
+      "formula": "d * k"
+     },
+     {
+      "unit": "numbers",
+      "label": "Training with LoRA",
+      "formula": "r * (d + k)"
+     },
+     {
+      "unit": "percent",
+      "label": "LoRA compared with full",
+      "formula": "100 * r * (d + k) / (d * k)"
+     }
+    ]
+   },
+   "predict": {
+    "q": "One table inside a model has 1,000 rows and 1,000 columns of numbers. You use LoRA with a setting of 8. About how many numbers does training change for this table?",
+    "right": 2,
+    "reveal": "Training changes 16,000 numbers, held in two thin tables, while the original 1,000,000 stay as they were. That is under 2 percent as many, yet it can still change how the model writes its replies.",
+    "options": [
+     "All 1,000,000",
+     "About 8,000,000",
+     "About 16,000",
+     "Only 8"
+    ]
+   },
+   "promise": "You will be able to work out how many numbers your ticket fine-tune will actually train, before you run it.",
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2106.09685",
+     "title": "LoRA: Low-Rank Adaptation of Large Language Models (Hu et al.)"
+    },
+    {
+     "url": "https://huggingface.co/docs/peft/en/package_reference/lora",
+     "title": "PEFT documentation: LoRA"
+    },
+    {
+     "url": "https://huggingface.co/docs/trl/main/en/lora_without_regret",
+     "title": "TRL documentation: LoRA Without Regret"
+    }
+   ],
+   "practise": {
+    "alone": {
+     "kind": "number",
+     "task": "Your model has 10 tables, each 800 rows by 1,200 columns. You add LoRA at rank 16 to all of them. How many numbers will you train? Answer as a count of numbers.",
+     "hints": [
+      "Start with just one table.",
+      "For one table, add rows and columns, then use the rank.",
+      "Work out 16 times (800 plus 1,200), then multiply by the 10 tables."
+     ],
+     "accept": [
+      "320,000",
+      "320 000"
+     ],
+     "answer": "320000"
+    },
+    "faded": {
+     "task": "A toy model has 4 tables, each 500 rows by 500 columns. You add LoRA at rank 8 to all four.",
+     "steps": [
+      {
+       "text": "Training all four tables in full would mean 4 times 250,000, which is 1,000,000 numbers."
+      },
+      {
+       "text": "For one table, how many numbers does LoRA train? Use rank times (rows plus columns).",
+       "blank": "8000"
+      },
+      {
+       "text": "For all four tables, how many numbers does LoRA train?",
+       "blank": "32000"
+      },
+      {
+       "text": "Compared with 1,000,000, that is 3.2 percent."
+      }
+     ]
+    },
+    "worked": {
+     "task": "One table has 2,000 rows and 3,000 columns. You use rank 4. How many numbers does LoRA train, and how does that compare with the full table?",
+     "steps": [
+      "Full table: 2,000 times 3,000 is 6,000,000 numbers.",
+      "B has 2,000 rows and 4 columns, so 8,000 numbers.",
+      "A has 4 rows and 3,000 columns, so 12,000 numbers.",
+      "LoRA trains 8,000 plus 12,000, which is 20,000 numbers.",
+      "20,000 out of 6,000,000 is about 0.33 percent."
+     ]
+    }
+   }
+  },
+  "state": {}
+ },
+ "voice": {
+  "Your support ticket goes into the model, and it passes through tables of numbers. Let's zoom in on just one of those tables.": "/demo/1.mp3",
+  "With LoRA, we freeze that original table. Training is not allowed to change a single number in it.": "/demo/2.mp3",
+  "Next to it, we attach a small add-on. The same input goes through both, side by side.": "/demo/3.mp3",
+  "The two results are added together, and the model carries on towards its draft reply. Only the small add-on learns from your tickets.": "/demo/4.mp3",
+  "Here is the idea as a sum. The table the model now uses starts from W, the original frozen table.": "/demo/5.mp3",
+  "To W we add a change. The change is built from a tall thin table called B.": "/demo/6.mp3",
+  "B is multiplied by a short wide table called A. Together they produce a full sized change, from far fewer stored numbers.": "/demo/7.mp3",
+  "B starts as all zeros. So before training, the change is zero, and the new table is exactly the original one.": "/demo/8.mp3",
+  "Take a table with one thousand rows and one thousand columns. Training all of it means changing one million numbers.": "/demo/9.mp3",
+  "At rank eight, B holds eight thousand numbers and A holds eight thousand. That makes sixteen thousand to train.": "/demo/10.mp3",
+  "The shortcut is rank times rows plus columns. Here that is eight times two thousand.": "/demo/11.mp3",
+  "Raise the rank to sixteen and the count becomes thirty two thousand. It is still tiny next to the full table.": "/demo/12.mp3",
+  "A common tool for this is the PEFT library from Hugging Face. First we load its two LoRA tools.": "/demo/13.mp3",
+  "In the settings, r is the rank. Lora alpha controls how strongly the change counts. It is divided by the rank.": "/demo/14.mp3",
+  "Target modules says which tables get add-ons. The all linear option covers the model's main tables without naming each one.": "/demo/15.mp3",
+  "This line wraps your existing model. The original weights are frozen and the small add-ons are attached.": "/demo/16.mp3",
+  "Finally, print the trainable count. Check it before training, to confirm that only a small share of the model will change.": "/demo/17.mp3"
+ }
+}
