@@ -7,14 +7,16 @@ const choice = { q: text, options: z.array(text).min(2).max(4), right: z.number(
 export const GoalQuestions = z.object({ questions: z.array(z.object({ q: text, chips: z.array(text).min(2).max(4) })).min(3).max(5) });
 export const GoalCard = z.object({
   title: text, can: text, project: text, hours: text, deadline: text,
-  included: z.array(text).min(3).max(8),
+  included: z.array(text).min(3).max(12),
   skipped: z.array(z.object({ topic: text, why: text })).min(2).max(6),
 });
 const quoted = z.object({ text, quote: text });
 export const Overview = z.object({ title: text, question: quoted, did: quoted, found: quoted, limits: quoted });
 export const LevelCheck = z.object({ questions: z.array(z.object({ idea: text, q: text, options: z.array(text).min(3).max(4), right: z.number().int() })).min(4).max(9) });
-export const PlanItem = z.object({ id: text, title: text, topics: z.array(text).min(2).max(4), minutes: z.number().int(), makes: text, needs: z.array(text) });
-export const Syllabus = z.object({ lessons: z.array(PlanItem).min(1).max(8) });
+/** "depth" is what the lesson must get to the bottom of. The lesson writer is held to it. */
+export const PlanItem = z.object({ id: text, milestone: text, title: text, topics: z.array(text).min(2).max(4), depth: z.array(text).min(2).max(4), minutes: z.number().int(), makes: text, needs: z.array(text) });
+/** No upper limit: the goal decides how long a course is (ADR 0004). */
+export const Syllabus = z.object({ lessons: z.array(PlanItem).min(1) });
 
 export const Scene = z.object({
   kind: z.enum(['flow', 'compare', 'bars', 'grid', 'equation', 'code']),
@@ -99,7 +101,8 @@ export type GoalCard = Omit<z.infer<typeof GoalCard>, 'hours' | 'deadline'> & { 
 export type OverviewPart = z.infer<typeof quoted> & { page: number };
 export type Overview = { title: string } & Record<'question' | 'did' | 'found' | 'limits', OverviewPart>;
 export type LevelQuestion = z.infer<typeof LevelCheck>['questions'][number];
-export type PlanItem = z.infer<typeof PlanItem>;
+/** Courses planned before "depth" and "milestone" existed, and lessons a learner adds, have neither. */
+export type PlanItem = Omit<z.infer<typeof PlanItem>, 'depth' | 'milestone'> & { depth?: string[]; milestone?: string };
 export type Scene = z.infer<typeof Scene>;
 export type Fork = z.infer<typeof Fork>;
 export type MarkedFork = Fork & { id: string; words: string[] };
