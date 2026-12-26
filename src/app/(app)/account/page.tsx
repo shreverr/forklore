@@ -41,7 +41,7 @@ export default function AccountPage() {
           {user.is_anonymous ? <Confirm title="Sign out as a guest?" text="Without an email there is no way back to your courses." yes="Sign out" onYes={async () => { await forgetVoice(); await out(); }}><Button variant="secondary">Sign out</Button></Confirm> : <Button variant="secondary" onClick={() => void out()}>Sign out</Button>}
         </Row>
         <Row icon={Trash2} title="Delete everything" text="Your account, files, courses, reviews and saved voice.">
-          <Confirm title="Delete your account?" text="Your account, files, courses, lessons and reviews will be deleted. This cannot be undone." yes="Delete everything" onYes={async () => { await forgetVoice(); const { error } = await supabase.rpc('delete_me'); if (error) throw Error('Your account was not deleted. Please try again.'); await supabase.auth.signOut({ scope: 'local' }); dropDraft(); router.push('/'); toast.success('Your account and everything in it are deleted.'); }}><Button variant="outline" className="text-coral">Delete</Button></Confirm>
+          <Confirm title="Delete your account?" text="Your account, files, courses, lessons, reviews and saved voice will be deleted. This cannot be undone." yes="Delete everything" onYes={async () => { await forgetVoice(); const { error } = await supabase.rpc('delete_me'); if (error) throw Error('Your account was not deleted. Please try again.'); await supabase.auth.signOut({ scope: 'local' }); dropDraft(); router.push('/'); toast.success('Your account and everything in it are deleted.'); }}><Button variant="outline" className="text-coral">Delete</Button></Confirm>
         </Row>
       </div>
     </div>

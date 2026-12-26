@@ -7,10 +7,10 @@ type Voice = { id: string; name: string };
 const nameOf = (user: string) => `forklore-${user}`;
 const known = ((globalThis as { forkloreVoices?: Map<string, string | null> }).forkloreVoices ??= new Map());
 
-async function call(path: string, method = 'GET', body?: FormData): Promise<Response> {
+async function call(path: string, method = 'GET', body?: FormData, wait = 20000): Promise<Response> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new Oops(503, 'Add SARVAM_API_KEY to .env to use your own voice.');
-  return fetch((process.env.SARVAM_URL || 'https://api.sarvam.ai') + path, { method, body, cache: 'no-store', signal: AbortSignal.timeout(90000), headers: { 'api-subscription-key': key } })
+  return fetch((process.env.SARVAM_URL || 'https://api.sarvam.ai') + path, { method, body, cache: 'no-store', signal: AbortSignal.timeout(wait), headers: { 'api-subscription-key': key } })
     .catch((e: Error) => { console.error('voices', path, e.message); throw new Oops(502, 'Sarvam could not be reached. Check the connection and try again.'); });
 }
 async function failed(what: string, r: Response): Promise<Oops> {
@@ -43,7 +43,7 @@ export async function saveVoice(user: string, audio: ArrayBuffer, lang: Lang) {
   if (!(seconds >= 6 && seconds <= 31)) throw new Oops(400, 'Read aloud for 6 to 30 seconds.');
   const old = await voicesOf(user), f = new FormData();
   f.set('file', new Blob([audio], { type: 'audio/wav' }), 'voice.wav'); f.set('name', nameOf(user)); f.set('language', lang);
-  const r = await call('/voices/create', 'POST', f);
+  const r = await call('/voices/create', 'POST', f, 90000);
   if (!r.ok) throw await failed('create', r);
   known.set(user, (await r.json()).data.voice_id);
   await remove(user, old).catch(() => {});   // the new voice is saved, and dropVoice removes any that stay behind
@@ -63,7 +63,7 @@ export async function sayAs(user: string, text: string, lang: Lang): Promise<Buf
   for (const part of text.match(/.{1,900}(?:[.!?।]\s|$)|.{1,900}/gs) ?? []) {   // Sarvam takes 1,000 characters at a time
     const f = new FormData();
     f.set('voice_id', id); f.set('text', part); f.set('language_code', lang); f.set('output_audio_codec', 'mp3');
-    const r = await call('/voices/clone', 'POST', f);
+    const r = await call('/voices/clone', 'POST', f, 60000);
     if (r.status === 404) { known.delete(user); return null; }
     if (!r.ok) throw await failed('speak', r);
     parts.push(Buffer.from((await r.json()).audio_b64, 'base64'));

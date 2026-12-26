@@ -45,26 +45,30 @@ export function grounded(reply: Reply): Fact[] {
   return (reply.structuredOutput?.facts ?? []).filter(f => /^https?:\/\//.test(f.url) && read.includes(JSON.stringify(f.url)));
 }
 
-/** Facts for one lesson. An empty list when anything fails, because a lesson without them is better than no lesson. */
+async function ask(text: string, until: number): Promise<Fact[]> {
+  const { id } = await call<{ id: string }>('POST', '/v1/conversations', { agentId: await ready() });
+  const { responseId } = await call<{ responseId: string }>('POST', '/v1/responses', { id, stream: false, message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] } });
+  const at = `/v1/conversations/${id}/responses/${responseId}`;
+  for (;;) {
+    const { status } = await call<{ status: string }>('GET', `${at}/status`);
+    if (status === 'completed') break;
+    if (status !== 'in_progress' && status !== 'queued') throw Error(`it stopped: ${status}`);
+    if (Date.now() > until) throw Error('it took too long');
+    await new Promise(r => setTimeout(r, process.env.SARVAM_AGENTS_URL ? 20 : 1500));
+  }
+  const reply = await call<Reply>('GET', at), facts = grounded(reply);
+  console.log(`research: kept ${facts.length} of ${reply.structuredOutput?.facts?.length ?? 'no'} facts`);
+  return facts;
+}
+
+/** Facts for one lesson. Now and then a run comes back empty, so it gets a second try. An empty list when both fail, because a lesson without them is better than no lesson. */
 export async function research(goal: string, item: Pick<PlanItem, 'title' | 'topics' | 'depth'>): Promise<Fact[]> {
   if (!process.env.SARVAM_API_KEY) return [];
-  const t0 = Date.now();
-  try {
-    const { id } = await call<{ id: string }>('POST', '/v1/conversations', { agentId: await ready() });
-    const text = `<notes>\n${JSON.stringify({ goal, lesson: item.title, topics: item.topics, claims_to_check: item.depth }).replaceAll('</notes', '< /notes')}\n</notes>`;
-    const { responseId } = await call<{ responseId: string }>('POST', '/v1/responses', { id, stream: false, message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] } });
-    const at = `/v1/conversations/${id}/responses/${responseId}`;
-    for (;;) {
-      const { status } = await call<{ status: string }>('GET', `${at}/status`);
-      if (status === 'completed') break;
-      if (status !== 'in_progress' && status !== 'queued') throw Error(`the researcher stopped: ${status}`);
-      if (Date.now() - t0 > 90000) throw Error('the researcher took too long');
-      await new Promise(r => setTimeout(r, process.env.SARVAM_AGENTS_URL ? 20 : 1500));
-    }
-    const facts = grounded(await call<Reply>('GET', at));
-    console.log(`research "${item.title}": ${facts.length} facts in ${Math.round((Date.now() - t0) / 1000)}s`);
-    return facts;
-  } catch (e) { console.error('research:', e instanceof Error ? e.message : e); return []; }
+  const text = `<notes>\n${JSON.stringify({ goal, lesson: item.title, topics: item.topics, claims_to_check: item.depth }).replaceAll('</notes', '< /notes')}\n</notes>`, until = Date.now() + 90000;
+  for (let n = 1; n <= 2 && Date.now() < until; n++) {
+    try { const facts = await ask(text, until); if (facts.length) return facts; } catch (e) { console.error('research:', e instanceof Error ? e.message : e); }
+  }
+  return [];
 }
 
 /** What a model that cannot search is told instead. */
