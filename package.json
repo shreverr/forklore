@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sarvam/voice-agents-sdk": "^0.0.42",
     "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-store": "^0.11.4",

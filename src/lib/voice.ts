@@ -11,9 +11,9 @@ import { prefs } from './stores';
 export const recorded = new Map<string, string>();
 /** Address of an audio clip in the learner's language, fetched once per visit. */
 export const clip = (text: string, langOverride?: Lang): Promise<string> => {
-  const lang = langOverride ?? prefs.get().lang, ready = lang === 'en-IN' && recorded.get(text);
+  const lang = langOverride ?? prefs.get().lang, { mine } = prefs.get(), ready = !mine && lang === 'en-IN' && recorded.get(text);
   if (ready) return Promise.resolve(ready);
-  return queryClient.fetchQuery({ queryKey: ['clip', lang, text], queryFn: async () => URL.createObjectURL(await speech({ text, lang })), staleTime: Infinity, gcTime: Infinity });
+  return queryClient.fetchQuery({ queryKey: ['clip', lang, text, mine], queryFn: async () => URL.createObjectURL(await speech({ text, lang, mine })), staleTime: Infinity, gcTime: Infinity });
 };
 
 /* ---------- Read aloud: one voice at a time ---------- */

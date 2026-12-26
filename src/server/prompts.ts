@@ -6,8 +6,10 @@ import * as S from '@/lib/schemas';
 import type { Skills } from '@/lib/logic';
 import type { GoalCard, PlanItem } from '@/lib/schemas';
 
-export type Ask<T extends z.ZodType = z.ZodType> = { prompt: string; schema: T; fast?: boolean; web?: boolean; system?: string };
-const ask = <T extends z.ZodType>(schema: T, prompt: string, o: { fast?: boolean; web?: boolean; system?: string } = {}): Ask<T> => ({ schema, prompt, ...o });
+/** "web" lets Claude search. As a function, it also gives models that cannot search what a researcher found. */
+export type Web = boolean | (() => Promise<string>);
+export type Ask<T extends z.ZodType = z.ZodType> = { prompt: string; schema: T; fast?: boolean; web?: Web; system?: string };
+const ask = <T extends z.ZodType>(schema: T, prompt: string, o: { fast?: boolean; web?: Web; system?: string } = {}): Ask<T> => ({ schema, prompt, ...o });
 const tag = (name: string, v: unknown) => `<${name}>\n${(typeof v === 'string' ? v : JSON.stringify(v)).replaceAll(`</${name}`, `< /${name}`)}\n</${name}>`;
 const paperText = (pages: string[]) => tag('paper', pages.map((p, i) => `[page ${i + 1}]\n${p || '(this page could not be read)'}`).join('\n\n').slice(0, 260000));
 /** Plain words are the house style, and models read that as permission to stay on the surface. */
@@ -24,7 +26,7 @@ The goal decides how many lessons there are. There is no maximum. A narrow goal 
 The project on the goal card starts tiny in the first lesson, and each lesson improves it. The last lesson finishes and defends it.`} Teach the gap between the learner’s skills and the goal. A level comes from one short question, so "solid" means they know the basics of that idea: never teach those basics again, but do teach its harder parts where the goal rests on them. Give new ideas room, and start shaky ones from the point where they get confusing. Each lesson teaches one main idea and takes 15 to 25 minutes. "id": a short unique lowercase slug. "milestone": the name, 2 to 5 words, of the run of 3 to 6 neighbouring lessons it belongs to, which ends with something the learner can use. Write it the same way for each lesson in the run. A plan of up to 6 lessons is one milestone. "title": what it teaches, up to 8 words. "topics": 2 to 4, each naming a specific mechanism, technique or problem and never a broad area. "depth": 2 to 4 sentences of up to 25 words, each a specific thing the lesson gets to the bottom of. Between them cover how it works underneath, a concrete case where the obvious approach fails, and the trade-off that decides when to use it. Write the claim itself, not "understand X" or "learn about X". "makes": what the learner produces${pages ? '' : ', as the next piece of the project'}. "needs": ids of earlier lessons it depends on.${done.length ? ' Do not repeat finished lessons or reuse their ids.' : ''}`);
 
 /* ---------- The lesson as a document ---------- */
-export const draft = ({ goal, skills, plan, item, earlier }: { goal: GoalCard; skills: Skills; plan: string[]; item: PlanItem; earlier: unknown[] }) => ask(S.Draft, `${tag('learner', { goal, skills, coursePlan: plan, earlierLessons: earlier })}
+export const draft = ({ goal, skills, plan, item, earlier }: { goal: GoalCard; skills: Skills; plan: string[]; item: PlanItem; earlier: unknown[] }, web: Web = true) => ask(S.Draft, `${tag('learner', { goal, skills, coursePlan: plan, earlierLessons: earlier })}
 Write the lesson ${tag('notes', item)} in English for this learner, as a document they play with. First make up to 3 web searches to confirm the key facts and current tool names, and list the pages you relied on in "sources".
 
 The learner is an engineer. In "skills", solid ideas may be used freely, shaky ones need a short reminder, and everything else is new to them. They must never have to guess what something means or what they are looking at. Teach one main idea, and use one running story from their own goal or work, from the first line to the last.
@@ -40,7 +42,7 @@ blocks, in order. Kinds:
 
 Shape: open with the problem in the story, never with a definition. Never put more than two text or code blocks in a row. Use 2 to 4 interactives, each following from the one before: usually feel the problem, discover the idea, then meet the case that breaks the simple version. Use 2 to 4 quizzes, placed after the learner has played with the idea they ask about.${earlier.length ? ' Make one of them ask about an idea from an earlier lesson that they found hard.' : ''} End with a text of up to 60 words that names one small thing to do next in their own project.
 can: what they can now do, each starting with a verb.
-Check every sum and answer index before you answer. Vary the position of right answers and do not make them the longest.`, { web: true });
+Check every sum and answer index before you answer. Vary the position of right answers and do not make them the longest.`, { web });
 
 const DESIGNER = SKILL.replace(/^---[\s\S]*?---\n/, '');
 export const interactive = (doc: Doc, at: number, skills: Skills) => {
