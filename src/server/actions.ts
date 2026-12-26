@@ -10,8 +10,10 @@ import type { CourseRow, LessonRow } from '@/lib/types';
 import { claude, decide, Oops, quick, reason, sarvamJson, say, translate } from './ai';
 import { blindCheck, checkDraft, checkKeys, checkLesson, type Solver } from './check';
 import * as P from './prompts';
+import { briefing, research, type Fact } from './research';
 import { must, spend, underLimit, type User } from './session';
 import { tryOut } from './tryout';
+import { dropVoice, sayAs, voiceOf } from './voices';
 
 const lang = z.custom<Lang>(isLang).catch('en-IN');
 const line = (max: number) => z.string().trim().min(1).transform(s => s.slice(0, max));
@@ -85,10 +87,13 @@ async function writeLesson(u: User, course_id: string, key: string): Promise<Les
   const earlier = (past as Pick<LessonRow, 'data' | 'state'>[]).map(({ data: d, state }) => ({ title: d.title, quiz: (state.quiz ?? (isDoc(d) && state.picks ? marksOf(d, state.picks) : undefined))?.map(q => ({ idea: q.idea, right: q.ok, sure: q.sure })) }));
   const about = { goal: c.goal, skills: c.skills, plan: c.syllabus.map(x => x.title), item, earlier }, note = (title: string, notes: string[]) => { if (notes.length) console.log(`lesson "${title}":`, notes); };
   const second: Solver = (qs, taught) => reason(P.solveAloud(qs, taught)), third: Solver = (qs, taught) => claude(P.solve(qs, taught));
+  let facts: Promise<Fact[]> | undefined;   // looked up once, and only if a model that cannot search writes the lesson
+  const web = async () => briefing(await (facts ??= research(c.goal.can, item)));
+  const real = async (doc: Doc) => { const found = facts && new Set((await facts).map(f => f.url)); return found ? { ...doc, sources: doc.sources?.filter(s => found.has(s.url)) } : doc; };
 
   const data: Lesson | Doc = pages
     ? await twice(P.lesson({ ...about, pages, web: false }), async raw => { const { lesson, notes } = checkLesson(raw, pages); notes.push(...await blindCheck(lesson, second, third)); note(lesson.title, notes); return lesson; })
-    : await twice(P.draft(about), async raw => { const { doc, notes } = checkDraft(raw); notes.push(...await checkKeys(doc, second, third)); note(doc.title, notes); return doc; });
+    : await twice(P.draft(about, web), async raw => { const { doc, notes } = checkDraft(raw); notes.push(...await checkKeys(doc, second, third)); note(doc.title, notes); return real(doc); });
   const row = must(await u.db.from('lessons').insert({ course_id, key, data }).select().single()) as LessonRow;
   buildRest(u, row, c.skills);
   return row;
@@ -96,7 +101,10 @@ async function writeLesson(u: User, course_id: string, key: string): Promise<Les
 
 export const ACTIONS = {
   translate: action(z.object({ texts: small(z.array(z.string()).max(400), 60000), lang }), (u, { texts, lang }) => { spend(u.id); return translate(texts, lang).then(t => ({ texts: t })); }),
-  tts: action(z.object({ text: line(2400), lang }), (u, { text, lang }) => { spend(u.id); return say(text, lang); }),
+  /** "mine" asks for the learner's own voice. Without one, Twig reads. */
+  tts: action(z.object({ text: line(2400), lang, mine: z.boolean().optional() }), async (u, { text, lang, mine }) => { spend(u.id, mine ? 2 : 1); return (mine && await sayAs(u.id, text, lang)) || say(text, lang); }),
+  myVoice: action(z.object({}), async u => ({ saved: !!await voiceOf(u.id) })),
+  dropVoice: action(z.object({}), async u => { await dropVoice(u.id); return { saved: false }; }),
 
   questions: action(z.object({ goal: line(1500) }), (u, { goal }) => { spend(u.id, 5); return claude(P.goalQuestions(goal)); }),
   card: action(z.object({ goal: line(1500), answers: small(z.array(z.object({ question: z.string(), answer: z.string() }))) }), (u, v): Promise<GoalCard> => { spend(u.id, 10); return claude(P.goalCard(v.goal, v.answers)); }),

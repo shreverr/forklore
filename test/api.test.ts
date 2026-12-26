@@ -8,13 +8,14 @@ import { createClient } from '@supabase/supabase-js';
 import { PDFDocument } from 'pdf-lib';
 import { isPending, type Doc } from '@/lib/interactive';
 import type { Lesson, PlanItem } from '@/lib/schemas';
+import { wav } from '@/lib/wav';
 import { fakeSarvam, seen } from './fakes/sarvam';
 
 setDefaultTimeout(30000);
 const cache = mkdtempSync(join(tmpdir(), 'fl-test-'));
-Object.assign(process.env, { CLAUDE_BIN: join(import.meta.dir, 'fakes/claude.ts'), SARVAM_URL: 'http://127.0.0.1:4189', SARVAM_API_KEY: 'test', CACHE_DIR: cache, DAILY_LESSONS: '1', FAKE_DELAY: '50' });
+Object.assign(process.env, { CLAUDE_BIN: join(import.meta.dir, 'fakes/claude.ts'), SARVAM_URL: 'http://127.0.0.1:4189', SARVAM_API_KEY: 'test', SARVAM_AGENTS_URL: 'http://127.0.0.1:4189', SARVAM_CALLS_URL: 'http://127.0.0.1:4189', CACHE_DIR: cache, DAILY_LESSONS: '1', FAKE_DELAY: '50' });
 await mock.module('server-only', () => ({}));   // the marker package refuses to load outside a server bundle
-const action = await import('@/app/api/[action]/route'), upload = await import('@/app/api/upload/route'), stt = await import('@/app/api/stt/route');
+const action = await import('@/app/api/[action]/route'), upload = await import('@/app/api/upload/route'), stt = await import('@/app/api/stt/route'), voice = await import('@/app/api/voice/route'), call = await import('@/app/api/call/[[...path]]/route');
 
 const U = process.env.NEXT_PUBLIC_SUPABASE_URL!, K = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, fake = fakeSarvam(4189);
 type Person = { c: ReturnType<typeof createClient<any>>; id: string; token: string };
@@ -22,7 +23,7 @@ const people: Person[] = [];
 const person = async (): Promise<Person> => { const c = createClient<any>(U, K, { auth: { persistSession: false } }), { data, error } = await c.auth.signInAnonymously(); if (error) throw error; const p = { c, id: data.user!.id, token: data.session!.access_token }; people.push(p); return p; };
 const post = (p: { token: string } | null, name: string, body: object | Buffer): Promise<Response> => {
   const req = new Request(`http://localhost/api/${name}`, { method: 'POST', headers: p ? { authorization: `Bearer ${p.token}` } : {}, body: Buffer.isBuffer(body) ? new Uint8Array(body) : JSON.stringify(body) }), route = name.split('?')[0];
-  return route === 'upload' ? upload.POST(req) : route === 'stt' ? stt.POST(req) : action.POST(req, { params: Promise.resolve({ action: route }) });
+  return route === 'upload' ? upload.POST(req) : route === 'stt' ? stt.POST(req) : route === 'voice' ? voice.POST(req) : action.POST(req, { params: Promise.resolve({ action: route }) });
 };
 const course = async (p: Person, extra = {}) => { const { data, error } = await p.c.from('courses').insert({ title: 'T', goal: { can: 'x' }, syllabus: [{ id: 'compound', title: 'Compound growth' }], ...extra }).select().single(); assert.ifError(error); return data; };
 const visible = async (p: Person, table: string) => (await p.c.from(table).select('id')).data!.length;
@@ -107,4 +108,34 @@ test('Sarvam Prism triage, grading, workspace check-in, reexplain, and Dictate w
   assert.ok((await (await post(p, 'reexplain', { goal: 'g', lesson: 'l', passage: 'A cache keeps hot values.', mode: 'simpler', lang: 'hi-IN' })).text()).length > 5);
   const dc = await (await post(p, 'stt?mode=dictate&lang=hi-IN&vocab=%5B%22KV%22%5D&context=Caching', Buffer.alloc(2000))).json();
   assert.equal(dc.engine, 'dictate'); assert.equal(dc.text, 'मुझे KV cache सीखना है');
+});
+
+test('lessons in the learner’s own voice: asked for, private, and gone when deleted', async () => {
+  const a = await person(), b = await person(), hz = 8000, rec = (s: number) => wav(new Float32Array(hz * s).fill(.1), hz).arrayBuffer().then(x => Buffer.from(x));
+  const hears = async (p: Person, text = 'Hello') => Buffer.from(await (await post(p, 'tts', { text, lang: 'ta-IN', mine: true })).arrayBuffer()).toString('latin1'), saved = async (p: Person) => (await (await post(p, 'myVoice', {})).json()).saved;
+  assert.equal((await post(a, 'voice?lang=hi-IN', await rec(10))).status, 400, 'nothing is cloned before they agree'); assert.equal((await post(null, 'voice?agreed=yes', await rec(10))).status, 401);
+  assert.equal((await post(a, 'voice?agreed=yes', await rec(2))).status, 400, 'too short'); assert.equal((await post(a, 'voice?agreed=yes', Buffer.alloc(300000))).status, 400, 'not a WAV');
+  assert.ok((await hears(a)).startsWith('RIFF'), 'Twig reads until there is a voice'); assert.equal(await saved(a), false);
+  assert.equal((await post(a, 'voice?agreed=yes&lang=hi-IN', await rec(10))).status, 200); assert.equal(await saved(a), true);
+  const first = await hears(a); assert.match(first, /^voice svc-\d+;$/); assert.equal((await hears(a, 'A long line of the lesson. '.repeat(70))).split(';').length, 4, 'long text goes in parts');
+  assert.equal(await saved(b), false); assert.ok((await hears(b)).startsWith('RIFF'), 'one learner never gets another’s voice');
+  assert.equal((await post(a, 'voice?agreed=yes', await rec(10))).status, 200); assert.notEqual(await hears(a), first, 'a new recording replaces the old one');
+  assert.equal((await post(a, 'dropVoice', {})).status, 200); assert.equal(await saved(a), false); assert.ok((await hears(a)).startsWith('RIFF'));
+});
+
+test('written by Sarvam, a lesson rests on pages the researcher really opened', async () => {
+  const p = await person(), c = await course(p); process.env.LLM_PROVIDER = 'sarvam';
+  try {
+    const r = await post(p, 'lesson', { course_id: c.id, key: 'compound' }), d = (await r.json()).data as Doc; assert.equal(r.status, 200);
+    assert.deepEqual(d.sources, [{ title: 'Growth', url: 'https://example.com/growth' }], 'the invented source is gone');
+    const told = seen.findLast(s => s.b.messages?.[1].content.includes('Write the lesson <notes>'))!.b.messages![1].content; assert.ok(told.includes('Growth earns growth.') && !told.includes('Never read.'));
+  } finally { delete process.env.LLM_PROVIDER; }
+});
+
+test('calls to Twig: off until set up, and the page cannot pick the agent', async () => {
+  const p = await person(), ask = (path?: string[], token = p.token) => call.GET(new Request('http://localhost/api/call', { headers: { authorization: `Bearer ${token}` } }), { params: Promise.resolve({ path }) }), url = ['orgs', 'evil', 'workspaces', 'evil', 'apps', 'evil', 'url'];
+  assert.deepEqual(await (await ask()).json(), { on: false }); assert.equal((await ask(url)).status, 503); assert.equal((await ask(undefined, 'junk')).status, 401);
+  Object.assign(process.env, { SARVAM_AGENT_KEY: 'agent-key', SARVAM_AGENT_ORG: 'o1', SARVAM_AGENT_WORKSPACE: 'w1', SARVAM_AGENT_APP: 'twig1' });
+  assert.deepEqual(await (await ask()).json(), { on: true }); assert.deepEqual(await (await ask(url)).json(), { url: 'wss://apps.sarvam.ai/x', reference_id: 'ref' }); assert.equal((await ask(['orgs'])).status, 404);
+  for (const k of ['KEY', 'ORG', 'WORKSPACE', 'APP']) delete process.env[`SARVAM_AGENT_${k}`];
 });

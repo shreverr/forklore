@@ -78,7 +78,8 @@ const parseModelJson = (raw: string): unknown => {
 };
 
 /** Generates structured JSON on Sarvam Token Factory (OpenAI-compatible /v2/chat/completions), so Forklore can run 100% on Sarvam without Claude CLI. */
-export async function sarvamJson<T extends z.ZodType>({ prompt, schema, fast, system }: Ask<T>, modelOverride?: string): Promise<z.infer<T>> {
+export async function sarvamJson<T extends z.ZodType>({ prompt: asked, schema, fast, web, system }: Ask<T>, modelOverride?: string): Promise<z.infer<T>> {
+  const prompt = typeof web === 'function' ? asked + await web() : asked;   // these models cannot search, so an agent does it for them
   const primary = modelOverride || (fast ? env.SARVAM_FAST_MODEL || 'sarvam-105b-conversations' : env.SARVAM_TOKEN_FACTORY_MODEL || 'glm5.3-flash');
   const candidates = primary === 'sarvam-105b' ? [primary] : [primary, 'sarvam-105b'];
   const raw = strict('answer', jsonSchema(schema));

@@ -19,6 +19,7 @@ import type { CourseRow } from '@/lib/types';
 import { useL } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import { Failed, field, SignedOut } from './bits';
+import { CallTwig } from './call-twig';
 import { Confirm } from './confirm';
 import { SkillMap } from './skill-map';
 
@@ -56,6 +57,7 @@ function Loaded({ c }: { c: CourseRow }) {
         <div className="flex items-start justify-between gap-4">
           <h1 className="font-medium tracking-tight text-[clamp(26px,4.6vw,44px)] leading-[1.12]">{goal.title}</h1>
           <div className="flex shrink-0 items-center gap-2">
+            <CallTwig c={c} next={c.syllabus[next]?.title} />
             <TimelineDialog c={c} goal={goal} plan={plan} doneKeys={new Set(c.syllabus.filter(s => isDone(s.id)).map(s => s.id))} />
             <DropdownMenu open={menu} onOpenChange={setMenu}>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Course options"><MoreVertical className="size-5" /></Button></DropdownMenuTrigger>
