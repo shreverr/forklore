@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ArrowDown, ArrowRight, ArrowUp, Check, Clock, Copy, FileText, Flag, Hammer, Layers, MinusCircle, MoreVertical, PencilLine, Plus, Share2, SkipForward, Trash2, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { toast } from 'sonner';
 import { Meter } from '@/components/art/meter';
 import { Button } from '@/components/ui/button';
@@ -72,7 +72,9 @@ function Loaded({ c }: { c: CourseRow }) {
             {plan.map((s, i) => {
               const fin = isDone(c.syllabus[i].id), now = i === next, last = i === plan.length - 1, needs = (s.needs ?? []).map(n => c.syllabus.findIndex(x => x.id === n)).filter(n => n >= 0 && n < i && !isDone(c.syllabus[n].id));
               return (
-                <li key={c.syllabus[i].id} className="relative flex gap-4 pb-4 sm:gap-6">
+                <Fragment key={c.syllabus[i].id}>
+                {s.milestone && c.syllabus[i].milestone !== c.syllabus[i - 1]?.milestone && <li className={cn('pb-2 text-sm font-medium text-muted-foreground', i > 0 && 'pt-6')}>{s.milestone}</li>}
+                <li className="relative flex gap-4 pb-4 sm:gap-6">
                   {!last && <span aria-hidden="true" className={cn('absolute top-12 bottom-0 left-[21px] w-0.5', fin ? 'bg-mint' : 'bg-[repeating-linear-gradient(var(--input)_0_3px,transparent_3px_8px)]')} />}
                   <span aria-hidden="true" className={cn('relative rounded-full mt-3 grid size-11 shrink-0 place-items-center font-medium tracking-tight text-lg', fin ? 'bg-mint text-primary-foreground' : now ? 'bg-gold text-foreground' : 'bg-secondary text-muted-foreground')}>{fin ? <Check className="size-5" /> : last ? <Hammer className="size-5" /> : i + 1}</span>
                   <div className={cn('rounded-[20px] group relative min-w-0 flex-1 border p-4 transition-colors sm:p-5', now ? 'border-transparent bg-muted' : 'border-transparent hover:border-border hover:bg-card')}>
@@ -88,6 +90,11 @@ function Loaded({ c }: { c: CourseRow }) {
                       </DropdownMenu>
                     </div>
                     {!fin && <p className="mt-1 text-[15px] leading-6 text-muted-foreground">{s.topics.join(', ')}</p>}
+                    {!fin && !!s.depth?.length && (
+                      <details open={now} className="relative z-10 mt-2 w-fit text-[15px] leading-6"><summary className="cursor-pointer text-lav">What it goes into</summary>
+                        <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-foreground/80">{s.depth.map(x => <li key={x}>{x}</li>)}</ul>
+                      </details>
+                    )}
                     {!fin && s.makes && <p className={cn('mt-2 text-[15px] leading-6', !now && 'text-foreground/80')}>You make: {s.makes}</p>}
                     <p className={cn('flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground', fin ? 'mt-0.5' : 'mt-3')}>
                       {!fin && <span className="flex items-center gap-1.5"><Clock className="size-4" />{s.minutes || 20} min</span>}
@@ -97,6 +104,7 @@ function Loaded({ c }: { c: CourseRow }) {
                     {now && <Button asChild variant="gold" className="relative z-10 mt-5"><Link href={open(i)}>{done ? 'Continue' : 'Start'}<ArrowRight /></Link></Button>}
                   </div>
                 </li>
+                </Fragment>
               );
             })}
           </ol>

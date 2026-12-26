@@ -5,7 +5,12 @@ import { soundTranslation } from '@/server/sound';
 import { formula, num, sameNumber, mark, nextIdea, skillMap, nextGap, byIdea, findQuote, unmark, remark, tagged, pieces, looksLikeSecret, streakInfo, prismVerdict, extractVocab } from '@/lib/logic';
 import { cardsOf, fromTranslation, interactivePage, marksOf, steps, toTranslate, UI } from '@/lib/interactive';
 import { checkDraft } from '@/server/check';
+import { jsonSchema, Syllabus } from '@/lib/schemas';
 
+test('a plan has no maximum length', () => {
+  const item = { id: 'a', milestone: 'm', title: 't', topics: ['x', 'y'], depth: ['x', 'y'], minutes: 20, makes: 'm', needs: [] };
+  assert.ok(Syllabus.safeParse({ lessons: Array.from({ length: 40 }, () => item) }).success); assert.ok(!('maxItems' in (jsonSchema(Syllabus).properties as { lessons: object }).lessons));
+});
 test('formulas', () => {
   const f = (s: string, v: Record<string, number> = {}) => formula(s, Object.keys(v))(v);
   assert.equal(f('2 * 4096 * r', { r: 8 }), 65536);

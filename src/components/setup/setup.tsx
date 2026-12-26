@@ -178,5 +178,5 @@ function Plan({ d }: { d: Draft }) {
     },
   });
   if (q.error && !q.isFetching) return <Failed message={q.error.message} retry={() => { void q.refetch(); }} />;
-  return <Waiting title="Planning your lessons"><p>Putting the gaps in order, ending with your project.</p></Waiting>;
+  return <Waiting title="Planning your lessons"><p>Working out what each lesson has to go into. A big goal can take a minute or two.</p></Waiting>;
 }

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { PDFDocument } from 'pdf-lib';
 import { isPending, type Doc } from '@/lib/interactive';
-import type { Lesson } from '@/lib/schemas';
+import type { Lesson, PlanItem } from '@/lib/schemas';
 import { fakeSarvam, seen } from './fakes/sarvam';
 
 setDefaultTimeout(30000);
@@ -54,6 +54,11 @@ test('a lesson is checked, stored once, and private to its owner', async () => {
   assert.equal((await createClient(U, K).from('courses').select('id')).data, null, 'signed-out visitors see nothing');
   const d = await course(a, { title: 'second' }), over = await post(a, 'lesson', { course_id: d.id, key: 'compound' }); assert.equal(over.status, 429); assert.match((await over.json()).error, /free limit/);
   assert.equal((await post(a, 'lesson', { course_id: c.id, key: 'compound' })).status, 200, 'existing lessons stay open at the limit');
+});
+
+test('a plan says how deep each lesson goes, and never reuses a finished lesson’s id', async () => {
+  const p = await person(), r = await post(p, 'syllabus', { goal: { can: 'x' }, skills: { Percentages: 'solid' }, done: [{ id: 'compound', title: 'Compound growth' }] }), plan = await r.json() as PlanItem[]; assert.equal(r.status, 200);
+  assert.ok(plan.every(l => l.milestone && l.depth!.length >= 2)); assert.deepEqual(plan.map(l => l.id), ['compound-1', 'inflation', 'project']);
 });
 
 test('a paper: pages in order, quotes checked against the text', async () => {

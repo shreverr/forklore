@@ -105,7 +105,7 @@ export const ACTIONS = {
     const { questions } = await claude(P.levelCheck(v.goal, pages));
     return questions.filter(q => q.right >= 0 && q.right < q.options.length);
   }),
-  syllabus: action(z.object({ goal, skills, upload_id: uploadId, done: z.array(z.object({ id: z.string(), title: z.string() })).max(40).optional() }), async (u, v): Promise<PlanItem[]> => {
+  syllabus: action(z.object({ goal, skills, upload_id: uploadId, done: z.array(z.object({ id: z.string(), title: z.string() })).max(200).optional() }), async (u, v): Promise<PlanItem[]> => {
     const pages = await pagesOf(u, v.upload_id); spend(u.id, 10);
     const { lessons } = await claude(P.syllabus({ ...v, skills: v.skills as Skills, pages })), used = new Set(v.done?.map(d => d.id));
     lessons.forEach((x, i) => { const was = x.id; let id = was; while (used.has(id)) id = `${was}-${i + 1}`; used.add(id); x.id = id; });
