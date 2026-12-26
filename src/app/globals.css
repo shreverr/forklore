@@ -161,6 +161,8 @@
 .landing-dark .decoration-gold { text-decoration-color: var(--gold); }
 .landing-dark .decoration-violet { text-decoration-color: var(--violet); }
 
+.landing-dark:has([data-still]) .animate-hop { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
