@@ -17,16 +17,6 @@ const HOW = [
   { name: 'Play with each idea', line: 'Every lesson has things to drag, break and fix. The explanation comes after you have seen it happen.', tone: 'bg-[#e1f5ee] text-[#0f6e56]' },
   { name: 'Keep it', line: 'Ideas come back for a short review just before you would forget them.', tone: 'bg-muted text-[#3c3489]' },
 ];
-const STACK = [
-  ['Sarvam 105B', 'Blind-solves quiz keys, streams Ask Twig, rewrites blocks simpler/deeper, and powers batch translation.', 'bg-[#faece7] text-[#993c1d]'],
-  ['Sarvam Prism', 'System-1 probabilities grade multilingual answers, flag prerequisite gaps for forks, and triage workspace errors.', 'bg-[#faeeda] text-[#854f0b]'],
-  ['Dictate & Saaras v4', 'Filler-free code-mixed dictation using each lesson’s technical vocabulary, with verbatim Saaras fallback.', 'bg-[#e1f5ee] text-[#0f6e56]'],
-  ['Bulbul v3', 'One consistent voice (Ishita) speaks lessons and live Twig replies in English and ten Indian languages.', 'bg-muted text-[#3c3489]'],
-  ['Mayura & Translate', 'Repairs any translated line that fails script or exact-digit checks so numbers stay accurate.', 'bg-[#e1f5ee] text-[#0f6e56]'],
-  ['Document AI', 'Reads PDFs, Word docs and scans in 20-page chunks, keeping every “the paper says” claim pinned to a real quote.', 'bg-[#faece7] text-[#993c1d]'],
-  ['Token Factory', 'OpenAI-compatible /v2 endpoint lets Forklore generate plans and lessons 100% on Sarvam infrastructure.', 'bg-muted text-[#3c3489]'],
-  ['Browser Sandbox', 'Every interactive runs in sandbox="allow-scripts" and self-plays to completion in headless Chrome before saving.', 'bg-[#faeeda] text-[#854f0b]'],
-] as const;
 const FAQ = [
   ['Is it free?', 'Yes. You can start as a guest without an email. There is a daily limit on new lessons, and everything you already have stays open.'],
   ['Who writes the lessons?', 'Claude writes them and builds each interactive. Before you see an interactive, it has to play itself to the end in a real browser. Sarvam solves the questions without seeing the answers, and a question is dropped if they cannot be made to agree. AI can still be wrong, so sources are listed where we have them.'],
@@ -49,7 +39,7 @@ export default function Landing() {
               <Button asChild size="lg"><Link href="/home">Start with a goal<ArrowRight /></Link></Button>
               <Button asChild size="lg" variant="secondary"><Link href="/demo"><CirclePlay />Try a whole lesson</Link></Button>
             </div>
-            <p className="mt-4 text-[15px] text-muted-foreground">Free to try, no email needed · Built for Sarvam Year-End Hackathon</p>
+            <p className="mt-4 text-[15px] text-muted-foreground">Free to try, no email needed.</p>
           </div>
           <div>
             <p className="mb-3 text-center font-medium">Have a go. This one is from a lesson on caching.</p>
@@ -87,21 +77,6 @@ export default function Landing() {
             <p className="leading-7">The trial took place in one warehouse with one course. <mark className="rounded bg-[#fac775] px-0.5 text-foreground">Six people left before the final test, five of them from the recall group</mark>, which could have raised that group’s average.</p>
             <p className="mt-6 flex items-center gap-2 border-t pt-4 text-sm font-medium text-mint"><Quote className="size-4" />Quote found on page 3</p>
           </figure>
-        </section>
-
-        <section id="stack" className="mx-auto max-w-6xl scroll-mt-20 px-5 pb-20">
-          <div className="mb-9 max-w-2xl">
-            <h2 className={H2}>Built deep on Sarvam AI</h2>
-            <p className="mt-3 text-lg leading-8 text-muted-foreground">Every model has one concrete engineering job — from calibrated grading and live voice tutoring to verified paper quotes.</p>
-          </div>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {STACK.map(([name, desc, tone]) => (
-              <li key={name} className={`rounded-[20px] p-5 ${tone}`}>
-                <h3 className="text-lg font-medium">{name}</h3>
-                <p className="mt-2 text-[15px] leading-6">{desc}</p>
-              </li>
-            ))}
-          </ul>
         </section>
 
         <section id="faq" className="mx-auto max-w-6xl scroll-mt-20 px-5 pb-20">
