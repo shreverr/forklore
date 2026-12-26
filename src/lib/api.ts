@@ -22,6 +22,12 @@ type StreamAction = 'peek' | 'ask' | 'reexplain' | 'projectCoach';
 export const api = async <K extends Exclude<Name, 'tts' | StreamAction>>(name: K, input: Input<K>): Promise<Output<K>> => (await send(name, input)).json();
 export const speech = async (input: Input<'tts'>): Promise<Blob> => (await send('tts', input)).blob();
 export const upload = async (file: File): Promise<Upload> => (await post(`upload?${new URLSearchParams({ name: file.name, lang: 'en-IN' })}`, file, 'application/octet-stream')).json();
+export const saveMyVoice = async (wav: Blob, lang: string): Promise<void> => { await post(`voice?${new URLSearchParams({ lang, agreed: 'yes' })}`, wav, 'audio/wav'); };
+
+/** Calls to Twig go through the voice agent SDK, which needs the session as a header. */
+export const callHeaders = async () => ({ authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ''}` });
+export const callsOn = async (): Promise<{ on: boolean }> => { const r = await fetch('/api/call', { headers: await callHeaders() }); return r.ok ? r.json() : { on: false }; };
+
 export type TranscribeOpts = { mode?: 'dictate' | 'saaras'; lang?: string; vocab?: string[]; context?: string };
 export type TranscribeResult = { text: string; transcript?: string; lang: string; engine?: 'dictate' | 'saaras' };
 export const transcribe = async (audio: Blob, opts?: TranscribeOpts): Promise<TranscribeResult> => {

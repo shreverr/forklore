@@ -6,8 +6,8 @@ import type { LevelMark, Skills } from './logic';
 import type { GoalCard, GoalQuestions, LevelQuestion, PlanItem } from './schemas';
 
 /* ---------- Preferences ---------- */
-export type Prefs = { lang: Lang; rate: number; voice: boolean; captions: boolean; motion: boolean };
-export const prefs = createStore<Prefs>({ lang: 'en-IN', rate: 1, voice: true, captions: true, motion: true });
+export type Prefs = { lang: Lang; rate: number; voice: boolean; captions: boolean; motion: boolean; mine: boolean };   // mine: read aloud in the learner's own voice
+export const prefs = createStore<Prefs>({ lang: 'en-IN', rate: 1, voice: true, captions: true, motion: true, mine: false });
 export const setPref = (p: Partial<Prefs>) => prefs.setState(s => ({ ...s, ...p }));
 
 /* ---------- A course being set up. Kept in the browser, so a reload or an email sign-in does not lose it. ---------- */

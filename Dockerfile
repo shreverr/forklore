@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS deps
+# package.json swaps out "node": Sarvam's voice agents SDK lists it as a peer, and its installer needs npm, which this image lacks.
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
@@ -32,7 +33,8 @@ ENV CHROME_NO_SANDBOX=1
 ENV CACHE_DIR=/app/.cache
 ENV PORT=4180
 
-RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs appuser
+# Chromium closes at once when its user has no home folder.
+RUN groupadd --system --gid 1001 nodejs && useradd --system --create-home --uid 1001 --gid nodejs appuser
 COPY --from=build --chown=appuser:nodejs /app ./
 RUN mkdir -p /app/.cache && chown appuser:nodejs /app/.cache
 USER appuser

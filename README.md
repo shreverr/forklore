@@ -14,6 +14,9 @@ Name something you want to be able to do. Forklore asks about your goal, checks 
 | Streaming Ask Twig, Simpler / Deeper / Analogy rewrites, inline Forks, and workspace coaching | Sarvam-105B conversations, streamed |
 | Calibrated multilingual answer grading, Ask Twig intent & prerequisite-gap fork triage, and workspace output classification | **Sarvam Prism** (`/v2/systemone`, System-1 decisions API) |
 | Solving each quiz without the answer key | Sarvam-105B. Where it disagrees with the key, Claude solves the question afresh, and it is dropped if the key still looks wrong |
+| Facts and source pages for lessons that Sarvam's models write | **Sarvam Managed Agents**, the code API for Cowork agents: an agent with web search. A source is shown only if the agent's own searches returned that page |
+| Lessons read aloud in the learner's own voice, in all eleven languages | **Sarvam voice cloning** from Content Studio (`/voices/create`, `/voices/clone`). The learner agrees first and can delete the voice at any time |
+| Calling Twig about a course: Twig knows the goal, the next lesson and the weak ideas before picking up | **Sarvam Voice Agents**, through their browser SDK. The button appears once an agent is set up, see `DEPLOY.md` |
 | Sign-in and all saved data | Supabase, with row level security |
 
 ## Stack
@@ -49,6 +52,9 @@ If the dev server shows 404 for a page you just added in a new folder, restart i
 | `src/app` | Pages, and the API: one typed route for JSON actions, one for uploads, one for speech |
 | `src/server/actions.ts` | Everything the page can ask for, with its input check. The client's types come from here |
 | `src/server/ai.ts` | Calls to Claude Code and Sarvam, and the disk cache for speech and translation |
+| `src/server/research.ts` | The lesson researcher. It creates and deploys its own agent on the Sarvam account the first time it is needed |
+| `src/server/voices.ts`, `src/app/api/voice` | A learner's own voice: saving, speaking and deleting |
+| `src/app/api/call`, `src/components/app/call-twig.tsx` | Calls to Twig. The server picks the agent and keeps its key |
 | `src/server/prompts.ts`, `src/lib/schemas.ts` | Prompts, and the one definition of each AI answer: type, check and JSON schema |
 | `src/server/check.ts` | Checks every lesson passes before it is saved: answers, formulas, diagrams, paper quotes |
 | `src/lib/logic.ts` | Rules with no network: safe formulas, level check, review gaps, quote matching |
@@ -67,3 +73,4 @@ If the dev server shows 404 for a page you just added in a new folder, restart i
 - Claude runs on the account signed in on this machine, so everyone who uses the app spends that account's usage. The server listens only on this machine. For a public launch, move `claude()` in `src/server/ai.ts` to the Claude API.
 - Buttons and headings are in English. Lesson content is translated.
 - Reviews appear when the app is opened. There are no reminders.
+- A saved voice lives in the Sarvam account behind `SARVAM_API_KEY`, which holds 50 voices on the starter plan. It is deleted when the learner deletes it, deletes the account, or signs out as a guest. A guest who only clears the browser leaves a voice behind, named `forklore-<user id>`.

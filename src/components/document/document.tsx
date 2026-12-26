@@ -33,7 +33,7 @@ export function Document({ doc, goal, close, next, state = {}, onState, onFinish
   const [showChecks, setShowChecks] = useState(false);
 
   const all = steps(doc.blocks), finished = !!S.quiz, seen = finished ? all : all.filter(s => !s.from || s.from < (S.open ?? 0)), at = seen.length, ended = at === all.length;
-  const said = useL(useMemo(() => ({ title: doc.title, can: doc.can ?? [], blocks: doc.blocks.map(b => (b.kind === 'text' || b.kind === 'code' ? b.text.split('\n\n') : b.kind === 'quiz' ? { q: b.q, options: b.options, why: b.why } : null)) }), [doc]));
+  const said = useL(useMemo(() => ({ title: doc.title, promise: doc.promise ?? '', can: doc.can ?? [], blocks: doc.blocks.map(b => (b.kind === 'text' || b.kind === 'code' ? b.text.split('\n\n') : b.kind === 'quiz' ? { q: b.q, options: b.options, why: b.why } : null)) }), [doc]));
   const vocab = useMemo(() => extractVocab([
     doc.title,
     ...(doc.cast ?? []).map(c => c.thing),
@@ -104,7 +104,7 @@ export function Document({ doc, goal, close, next, state = {}, onState, onFinish
           <Twig className="w-[72px] flex-none" />
           <div className="min-w-0">
             <h1 className="text-[28px] leading-tight font-medium">{said.title}</h1>
-            {doc.promise && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{doc.promise}</p>}
+            {doc.promise && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{said.promise}</p>}
           </div>
         </div>
 
