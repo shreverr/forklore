@@ -11,10 +11,10 @@ import type { QuizItem } from './schemas';
 import type { CourseRow, LessonRow, LessonState, QuizMark, ReviewRow } from './types';
 
 const now = () => new Date().toISOString();
-export type Progress = { course_id: string; key: string; quiz: QuizMark[] | null; title: string };
+export type Progress = { course_id: string; key: string; quiz: QuizMark[] | null; title: string; lastAt?: string | null; created_at?: string };
 
 export const useCourses = () => useQuery({ queryKey: ['courses'], enabled: !!useUser(), queryFn: () => rows<CourseRow[]>(supabase.from('courses').select('*').order('created_at', { ascending: false })) });
-export const useProgress = () => useQuery({ queryKey: ['progress'], enabled: !!useUser(), queryFn: () => rows<Progress[]>(supabase.from('lessons').select('course_id,key,title:data->>title,quiz:state->quiz')) });
+export const useProgress = () => useQuery({ queryKey: ['progress'], enabled: !!useUser(), queryFn: () => rows<Progress[]>(supabase.from('lessons').select('course_id,key,title:data->>title,quiz:state->quiz,lastAt:state->>lastAt,created_at')) });
 export const useCourse = (id: string) => useQuery({ queryKey: ['courses', id], enabled: !!useUser(), queryFn: () => rows<CourseRow | null>(supabase.from('courses').select('*').eq('id', id).maybeSingle()) });
 export const useDue = () => useQuery({ queryKey: ['due'], enabled: !!useUser(), refetchInterval: 10 * 60000, queryFn: () => rows<(ReviewRow & { courses: { title: string } })[]>(supabase.from('reviews').select('*,courses(title)').lte('due_at', now()).order('due_at').limit(20)) });
 export const useNextReview = () => useQuery({ queryKey: ['due', 'next'], enabled: !!useUser(), queryFn: async () => (await rows<{ due_at: string }[]>(supabase.from('reviews').select('due_at').gt('due_at', now()).order('due_at').limit(1)))[0]?.due_at ?? null });
@@ -81,6 +81,6 @@ export const saveState = (row: LessonRow, state: LessonState) => {
 };
 export const finishDoc = async (course_id: string, row: LessonRow & { data: Doc }, state: LessonState) => {
   await saving;
-  await saveMarks(course_id, state.quiz ?? marksOf(row.data, state.picks), cardsOf(row.data, state.picks));
+  await saveMarks(course_id, state.quiz ?? marksOf(row.data, state.picks, state.sure, state.repaired), cardsOf(row.data, state.picks, state.sure, state.repaired));
   await Promise.all([queryClient.invalidateQueries({ queryKey: ['due'] }), queryClient.invalidateQueries({ queryKey: ['progress'] })]);
 };

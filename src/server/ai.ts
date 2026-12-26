@@ -41,7 +41,7 @@ const claudeError = (message: string) =>
   : /limit/i.test(message) ? new Oops(429, 'The Claude usage limit has been reached. Try again later.')
   : new Oops(502, 'Claude could not finish this. Please try again.');
 
-export const claude = <T extends z.ZodType>({ prompt, schema, fast, web, system }: Ask<T>): Promise<z.infer<T>> => claudeGate(() => new Promise((ok, no) => {
+const claudeRun = <T extends z.ZodType>({ prompt, schema, fast, web, system }: Ask<T>): Promise<z.infer<T>> => claudeGate(() => new Promise((ok, no) => {
   cwd ||= mkdtempSync(join(tmpdir(), 'forklore-'));
   const tools = web ? 'WebSearch' : '';
   const p = spawn(/* turbopackIgnore: true */ env.CLAUDE_BIN || 'claude', [
@@ -68,6 +68,48 @@ export const claude = <T extends z.ZodType>({ prompt, schema, fast, web, system 
   p.stdin.on('error', () => {});
   p.stdin.end(prompt);
 }));
+
+const parseModelJson = (raw: string): unknown => {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  return JSON.parse(cleaned);
+};
+
+/** Generates structured JSON on Sarvam Token Factory (OpenAI-compatible /v2/chat/completions), so Forklore can run 100% on Sarvam without Claude CLI. */
+export async function sarvamJson<T extends z.ZodType>({ prompt, schema, fast, system }: Ask<T>, modelOverride?: string): Promise<z.infer<T>> {
+  const primary = modelOverride || (fast ? env.SARVAM_FAST_MODEL || 'sarvam-105b-conversations' : env.SARVAM_TOKEN_FACTORY_MODEL || 'glm5.3-flash');
+  const candidates = primary === 'sarvam-105b' ? [primary] : [primary, 'sarvam-105b'];
+  const raw = strict('answer', jsonSchema(schema));
+  let lastError: unknown;
+  for (const model of candidates) {
+    try {
+      const j = await (await chat(prompt, { model, max_tokens: fast ? 2400 : 12000, ...raw }, system ?? RULES)).json();
+      const v = parseModelJson(String(j.choices?.[0]?.message?.content ?? ''));
+      const checked = schema.safeParse(v);
+      if (checked.success) return checked.data;
+      if (checked.error.issues.every(i => i.code === 'too_small' || i.code === 'too_big')) return v as z.infer<T>;
+      console.error('token-factory: wrong shape', model, checked.error.issues.slice(0, 3));
+      lastError = new Oops(502, 'Sarvam returned an incomplete answer. Please try again.');
+    } catch (e) {
+      if (e instanceof Oops && [401, 402, 403, 429].includes(e.status)) throw e;
+      console.warn('token-factory attempt failed:', model, e instanceof Error ? e.message : e);
+      lastError = e;
+    }
+  }
+  throw lastError instanceof Oops ? lastError : new Oops(502, 'Sarvam could not finish this. Please try again.');
+}
+
+/** Uses Claude Code by default, or Sarvam Token Factory when LLM_PROVIDER=sarvam (or as automatic fallback when Claude CLI is unavailable). */
+export const claude = async <T extends z.ZodType>(ask: Ask<T>): Promise<z.infer<T>> => {
+  const mode = (env.LLM_PROVIDER || 'auto').toLowerCase();
+  if (mode === 'sarvam') return sarvamJson(ask);
+  try { return await claudeRun(ask); } catch (e) {
+    if (mode === 'auto' && env.SARVAM_API_KEY && e instanceof Oops && [429, 503].includes(e.status)) {
+      console.warn('claude unavailable, falling back to Sarvam Token Factory:', e.message);
+      return sarvamJson(ask);
+    }
+    throw e;
+  }
+};
 
 /* ---------- Sarvam ---------- */
 const sarvamError = (status: number) =>
@@ -108,12 +150,45 @@ export const say = (text: string, lang: Lang) => cached('voice', `v3|ishita|${la
   return Buffer.from((await r.json()).audios[0], 'base64');
 });
 
-export async function hear(audio: ArrayBuffer, type: string): Promise<{ text: string; lang: string }> {
+export async function hear(audio: ArrayBuffer, type: string): Promise<{ text: string; transcript: string; lang: string; engine: 'saaras' | 'dictate' }> {
   const f = new FormData();
   f.set('file', new Blob([audio], { type }), type.includes('mp4') ? 'speech.mp4' : type.includes('ogg') ? 'speech.ogg' : 'speech.webm');
   f.set('model', 'saaras:v4'); f.set('mode', 'codemix'); f.set('language_code', 'unknown');
   const j = await (await sarvam('/speech-to-text', f)).json();
-  return { text: j.transcript, lang: j.language_code };
+  return { text: j.transcript, transcript: j.transcript, lang: j.language_code, engine: 'saaras' };
+}
+
+/** Sarvam Dictate: removes fillers and respects custom lesson vocabulary (code-mixed Indian languages + technical terms). Falls back to Saaras v4 if unavailable. */
+export async function dictate(audio: ArrayBuffer, type: string, opts: { lang?: string; vocab?: string[]; context?: string } = {}): Promise<{ text: string; transcript: string; lang: string; engine: 'dictate' | 'saaras' }> {
+  const f = new FormData();
+  f.set('file', new Blob([audio], { type }), type.includes('mp4') ? 'speech.mp4' : type.includes('ogg') ? 'speech.ogg' : 'speech.webm');
+  f.set('language_code', opts.lang && opts.lang !== 'en-IN' ? opts.lang : 'auto');
+  f.set('mode', 'codemix');
+  if (opts.vocab?.length) f.set('vocabulary', JSON.stringify(opts.vocab.slice(0, 60)));
+  if (opts.context) f.set('context', JSON.stringify({ topic: opts.context.slice(0, 400) }));
+  try {
+    const j = await (await sarvam('/v2/dictate', f)).json();
+    const cleaned = String(j.text ?? j.transcript ?? '').trim();
+    if (!cleaned) throw new Oops(502, 'No words were heard.');
+    return { text: cleaned, transcript: String(j.transcript ?? cleaned), lang: String(j.language_code ?? opts.lang ?? 'en-IN'), engine: 'dictate' };
+  } catch (e) {
+    if (e instanceof Oops && e.status === 402) throw e;
+    console.warn('dictate unavailable, falling back to saaras:v4:', e instanceof Error ? e.message : e);
+    return hear(audio, type);
+  }
+}
+
+/* ---------- Sarvam Prism (System-1 Decisions API) ---------- */
+export type PrismQuestion =
+  | { type: 'noul'; instructions: string }
+  | { type: 'choice'; instructions: string; options: string[] }
+  | { type: 'score'; instructions: string; levels: number };
+export type PrismAnswer = { noul?: number; choice?: string; score?: number; probabilities?: Record<string, number>; confidence?: number };
+
+/** Fast, calibrated System-1 decisions in a single pass across English, 10 Indian languages, and Hinglish. */
+export async function decide(state: string | object, questions: Record<string, PrismQuestion>): Promise<Record<string, PrismAnswer>> {
+  const j = await (await sarvam('/v2/systemone', { model: 'sarvam-prism', state, questions })).json();
+  return (j.answers ?? {}) as Record<string, PrismAnswer>;
 }
 
 const chat = (content: string, extra: object, rules = RULES) => sarvam('/v2/chat/completions', { messages: [{ role: 'system', content: rules }, { role: 'user', content }], temperature: 0.2, ...extra });

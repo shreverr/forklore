@@ -3,10 +3,11 @@ import 'server-only';
 import { z } from 'zod';
 import { isDoc, isPending, marksOf, type Block, type Doc, type Pending } from '@/lib/interactive';
 import { isLang, LANGS, type Lang } from '@/lib/langs';
-import type { Skills } from '@/lib/logic';
-import type { GoalCard, Lesson, PlanItem } from '@/lib/schemas';
+import { looksLikeSecret, prismVerdict, type Skills } from '@/lib/logic';
+import type { GoalCard, Lesson, PlanItem, ProjectVerdict, Triage } from '@/lib/schemas';
+import * as S from '@/lib/schemas';
 import type { CourseRow, LessonRow } from '@/lib/types';
-import { claude, Oops, quick, reason, say, translate } from './ai';
+import { claude, decide, Oops, quick, reason, sarvamJson, say, translate } from './ai';
 import { blindCheck, checkDraft, checkKeys, checkLesson, type Solver } from './check';
 import * as P from './prompts';
 import { must, spend, underLimit, type User } from './session';
@@ -46,7 +47,9 @@ async function build(doc: Doc, at: number, skills: Skills): Promise<Block> {
   const brief = P.interactive(doc, at, skills), { instead } = doc.blocks[at] as Pending;
   let next = brief;
   for (let n = 1; n <= 3; n++) {
-    const raw = await claude(next), made = { words: Object.fromEntries(raw.words.map(w => [w.key, w.text])), code: raw.code }, problems = await tryOut(made);
+    const raw = await claude(next), made = { words: Object.fromEntries(raw.words.map(w => [w.key, w.text])), code: raw.code };
+    let problems: string[];
+    try { problems = await tryOut(made); } catch (e) { console.error(`interactive ${at} of "${doc.title}" browser check unavailable:`, e instanceof Error ? e.message : e); return { kind: 'text', text: instead }; }
     if (!problems.length) { console.log(`interactive ${at} of "${doc.title}": passed on try ${n}`); return { kind: 'interactive', ...made }; }
     console.log(`interactive ${at} of "${doc.title}", try ${n}:`, problems);
     next = P.repair(brief, raw, problems);
@@ -122,8 +125,70 @@ export const ACTIONS = {
     if (!(f.right in f.options)) throw new Oops(502, 'That explanation did not come out right. Please try again.');
     return f;
   }),
+  /** Fast side detour for interactive Document lessons: uses Sarvam 105B first, falls back to Claude. */
+  docFork: action(context.extend({ text: line(300) }), async (u, c) => {
+    spend(u.id, 3);
+    const f = await sarvamJson(P.fork(c), 'sarvam-105b-conversations').catch(() => claude(P.fork(c)));
+    if (!(f.right in f.options)) throw new Oops(502, 'That explanation did not come out right. Please try again.');
+    return f;
+  }),
   feedback: action(z.object({ prompt: z.string().max(2000), points: z.array(z.string().max(1000)).max(6), answer: line(4000) }), (u, c) => { spend(u.id, 5); return claude(P.feedback(c)); }),
-  grade: action(z.object({ q: z.string().max(2000), answer: z.string().max(500), accept: z.array(z.string().max(500)).max(20).optional(), given: line(500) }), (u, c) => { spend(u.id, 3); return claude(P.grade(c)); }),
+  grade: action(z.object({ q: z.string().max(2000), answer: z.string().max(500), accept: z.array(z.string().max(500)).max(20).optional(), given: line(500) }), async (u, c): Promise<{ ok: boolean; confidence?: number; engine?: 'prism' | 'claude' }> => {
+    spend(u.id, 2);
+    try {
+      const a = await decide({ question: c.q, expected: [c.answer, ...(c.accept ?? [])], learnerAnswer: c.given }, {
+        equivalent: { type: 'noul', instructions: 'Does learnerAnswer mean the same thing as expected for this question? Accept any Indian language, Hinglish, spelling slips, and fair paraphrases. Reject vague or partly wrong answers.' },
+      });
+      const p = Number(a.equivalent?.noul), v = Number.isFinite(p) ? prismVerdict(p) : null;
+      if (v !== null) return { ok: v, confidence: v ? p : 1 - p, engine: 'prism' };
+    } catch {}
+    const r = await claude(P.grade(c));
+    return { ...r, engine: 'claude' };
+  }),
+  /** Sarvam Prism triage for Ask Twig: classifies intent, prerequisite gap probability, grounding, and confusion level. */
+  triage: action(context.extend({ text: line(1000) }), async (u, c): Promise<Triage> => {
+    spend(u.id, 1);
+    const a = await decide({ goal: c.goal, lesson: c.lesson, passage: c.passage, question: c.text }, {
+      intent: { type: 'choice', instructions: 'Classify what the learner needs from this question.', options: ['clarify', 'prerequisite_gap', 'deeper', 'off_topic'] },
+      needsFork: { type: 'noul', instructions: 'Is the learner likely missing a prerequisite concept that deserves a short side explanation before continuing?' },
+      grounded: { type: 'noul', instructions: 'Can this question be answered from the lesson passage alone?' },
+      confusion: { type: 'score', instructions: 'Rate how confused or stuck the learner seems (1 = curious and confident, 5 = blocked and confused).', levels: 5 },
+    });
+    const pick = String(a.intent?.choice ?? 'clarify');
+    const intent = (['clarify', 'prerequisite_gap', 'deeper', 'off_topic'].includes(pick) ? pick : 'clarify') as Triage['intent'];
+    return {
+      intent,
+      intentConfidence: Number(a.intent?.confidence ?? 0.5),
+      needsFork: Number(a.needsFork?.noul ?? 0),
+      grounded: Number(a.grounded?.noul ?? 0.5),
+      confusion: Number(a.confusion?.score ?? 2),
+    };
+  }),
+  /** Checks a workspace output or error pasted at the end of a lesson (ADR 0003). Refuses obvious secrets. */
+  projectCheck: action(z.object({ goal: z.string().max(1500), lesson: z.string().max(500), output: line(3000) }), async (u, c): Promise<ProjectVerdict> => {
+    if (looksLikeSecret(c.output)) throw new Oops(400, 'That looks like an API key or token. Remove it before sharing your output.');
+    spend(u.id, 1);
+    try {
+      const a = await decide({ goal: c.goal, lesson: c.lesson, output: c.output }, {
+        status: { type: 'choice', instructions: 'Classify this workspace output or error from a learner building their project.', options: ['working', 'concept_error', 'setup_error', 'needs_detail'] },
+        readyForNext: { type: 'noul', instructions: 'Does this output show enough progress to move to the next lesson?' },
+      });
+      const pick = String(a.status?.choice ?? 'needs_detail');
+      const status = (['working', 'concept_error', 'setup_error', 'needs_detail'].includes(pick) ? pick : 'needs_detail') as ProjectVerdict['status'];
+      return { status, confidence: Number(a.status?.confidence ?? 0.5), readyForNext: Number(a.readyForNext?.noul ?? 0.5) };
+    } catch {
+      return await sarvamJson({
+        prompt: `Classify this learner workspace output for goal "${c.goal}" and lesson "${c.lesson}":\n${c.output}\nPick status from working, concept_error, setup_error, needs_detail, plus confidence (0-1) and readyForNext (0-1).`,
+        schema: S.ProjectVerdict,
+      }, 'sarvam-105b-conversations');
+    }
+  }),
+  reexplain: action(z.object({ goal: z.string().max(1500), lesson: z.string().max(500), passage: z.string().max(3000), mode: z.enum(['simpler', 'deeper', 'analogy']), lang }), (u, c) => { spend(u.id, 2); return quick(P.reexplain(c, LANGS[c.lang].name)); }),
+  projectCoach: action(z.object({ goal: z.string().max(1500), lesson: z.string().max(500), output: line(3000), status: z.string().max(40), lang }), (u, c) => {
+    if (looksLikeSecret(c.output)) throw new Oops(400, 'That looks like an API key or token. Remove it before sharing your output.');
+    spend(u.id, 2);
+    return quick(P.projectCoach(c, LANGS[c.lang].name));
+  }),
 
   peek: action(context.extend({ text: line(300), lang }), (u, c) => { spend(u.id, 2); return quick(P.peek(c, LANGS[c.lang].name)); }),
   ask: action(context.extend({ text: line(1000), lang, upload_id: uploadId }), async (u, c) => {

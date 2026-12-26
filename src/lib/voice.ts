@@ -1,7 +1,8 @@
 import { createStore, useSelector } from '@tanstack/react-store';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { speech, transcribe } from './api';
+import { speech, transcribe, type TranscribeOpts, type TranscribeResult } from './api';
+import type { Lang } from './langs';
 import { queryClient } from './query';
 import { ensureUser } from './session';
 import { prefs } from './stores';
@@ -9,8 +10,8 @@ import { prefs } from './stores';
 /** English clips that ship with the app, by their text. */
 export const recorded = new Map<string, string>();
 /** Address of an audio clip in the learner's language, fetched once per visit. */
-export const clip = (text: string): Promise<string> => {
-  const { lang } = prefs.get(), ready = lang === 'en-IN' && recorded.get(text);
+export const clip = (text: string, langOverride?: Lang): Promise<string> => {
+  const lang = langOverride ?? prefs.get().lang, ready = lang === 'en-IN' && recorded.get(text);
   if (ready) return Promise.resolve(ready);
   return queryClient.fetchQuery({ queryKey: ['clip', lang, text], queryFn: async () => URL.createObjectURL(await speech({ text, lang })), staleTime: Infinity, gcTime: Infinity });
 };
@@ -19,14 +20,14 @@ export const clip = (text: string): Promise<string> => {
 const talk = createStore<{ id: string | null; loading: boolean }>({ id: null, loading: false });
 let audio: HTMLAudioElement | null = null;
 export function hush() { audio?.pause(); audio = null; talk.setState(() => ({ id: null, loading: false })); }
-async function speak(id: string, texts: string[]) {
+export async function speak(id: string, texts: string[], langOverride?: Lang) {
   hush();
   if (!await ensureUser()) return;
   const me = audio = new Audio();
   talk.setState(() => ({ id, loading: true }));
   try {
     for (const t of texts) {
-      me.src = await clip(t.slice(0, 2400));
+      me.src = await clip(t.slice(0, 2400), langOverride);
       if (audio !== me) return;
       talk.setState(() => ({ id, loading: false }));
       await new Promise<void>((ok, no) => { me.onended = () => ok(); me.onpause = () => { if (audio !== me) ok(); }; me.onerror = () => no(Error('The audio could not be played.')); me.play().catch(no); });
@@ -41,7 +42,7 @@ export function useListen(id: string, texts: string[]) {
 }
 
 /* ---------- Speak instead of typing ---------- */
-export function useMic(onText: (text: string) => void) {
+export function useMic(onText: (text: string) => void, opts?: TranscribeOpts & { onResult?: (res: TranscribeResult) => void }) {
   const [state, setState] = useState<'idle' | 'recording' | 'working'>('idle'), rec = useRef<MediaRecorder | null>(null);
   const toggle = async () => {
     if (rec.current) return rec.current.stop();
@@ -53,7 +54,12 @@ export function useMic(onText: (text: string) => void) {
     r.ondataavailable = e => parts.push(e.data);
     r.onstop = async () => {
       clearTimeout(end); mic.getTracks().forEach(t => t.stop()); rec.current = null; setState('working');
-      try { const { text } = await transcribe(new Blob(parts, { type: r.mimeType })); if (!text) throw Error('No words were heard. Try again a little closer.'); onText(text); }
+      try {
+        const res = await transcribe(new Blob(parts, { type: r.mimeType }), opts);
+        if (!res.text) throw Error('No words were heard. Try again a little closer.');
+        onText(res.text);
+        opts?.onResult?.(res);
+      }
       catch (e) { toast.error((e as Error).message); }
       setState('idle');
     };

@@ -89,3 +89,17 @@ test('voice in, voice out, quick answers', async () => {
   assert.equal((await (await post(p, 'stt', Buffer.alloc(2000))).json()).lang, 'hi-IN');
   assert.equal(await (await post(p, 'peek', { goal: 'g', lesson: 'l', text: 'rank', passage: 'x', lang: 'hi-IN' })).text(), 'A quick answer <b>from</b> Sarvam.'); assert.match(seen.findLast(s => s.path.includes('chat'))!.b.messages![1].content, /Hindi/);
 });
+
+test('Sarvam Prism triage, grading, workspace check-in, reexplain, and Dictate work end to end', async () => {
+  const p = await person();
+  const tr = await (await post(p, 'triage', { goal: 'g', lesson: 'Caching', passage: 'Hash ring', text: 'What is hashing?' })).json();
+  assert.equal(tr.intent, 'prerequisite_gap'); assert.ok(tr.needsFork > 0.7);
+  const gr = await (await post(p, 'grade', { q: 'What reduces misses?', answer: 'Consistent hashing', given: 'hash ring placement' })).json();
+  assert.equal(gr.ok, true); assert.equal(gr.engine, 'prism');
+  assert.equal((await post(p, 'projectCheck', { goal: 'g', lesson: 'l', output: 'api_key=sk-1234567890abcdefghijklmnop' })).status, 400);
+  const pc = await (await post(p, 'projectCheck', { goal: 'g', lesson: 'l', output: 'p95 dropped to 18ms' })).json();
+  assert.equal(pc.status, 'working');
+  assert.ok((await (await post(p, 'reexplain', { goal: 'g', lesson: 'l', passage: 'A cache keeps hot values.', mode: 'simpler', lang: 'hi-IN' })).text()).length > 5);
+  const dc = await (await post(p, 'stt?mode=dictate&lang=hi-IN&vocab=%5B%22KV%22%5D', Buffer.alloc(2000))).json();
+  assert.equal(dc.engine, 'dictate'); assert.equal(dc.text, 'मुझे KV cache सीखना है');
+});

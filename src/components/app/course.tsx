@@ -1,6 +1,6 @@
 'use client';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowDown, ArrowRight, ArrowUp, Check, Clock, FileText, Flag, Hammer, Layers, MinusCircle, MoreVertical, PencilLine, Plus, SkipForward, Trash2, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, Clock, Copy, FileText, Flag, Hammer, Layers, MinusCircle, MoreVertical, PencilLine, Plus, Share2, SkipForward, Trash2, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -48,14 +48,17 @@ function Loaded({ c }: { c: CourseRow }) {
       <header className="mb-7 sm:mb-10">
         <div className="flex items-start justify-between gap-4">
           <h1 className="font-medium tracking-tight text-[clamp(26px,4.6vw,44px)] leading-[1.12]">{goal.title}</h1>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Course options"><MoreVertical className="size-5" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
-              <ChangeGoal c={c} can={goal.can} done={c.syllabus.filter(s => isDone(s.id))}><DropdownMenuItem onSelect={e => e.preventDefault()} className="min-h-10"><PencilLine />Change the goal</DropdownMenuItem></ChangeGoal>
-              <DropdownMenuSeparator />
-              <Confirm title="Delete this course?" text={`${c.upload_id ? 'The file, the course' : 'The course'}, its lessons and its reviews will be deleted. This cannot be undone.`} yes="Delete it" onYes={async () => { await deleteCourse(c); router.push('/home'); }}><DropdownMenuItem variant="destructive" onSelect={e => e.preventDefault()} className="min-h-10"><Trash2 />Delete course</DropdownMenuItem></Confirm>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex shrink-0 items-center gap-2">
+            <TimelineDialog c={c} goal={goal} plan={plan} doneKeys={new Set(c.syllabus.filter(s => isDone(s.id)).map(s => s.id))} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Course options"><MoreVertical className="size-5" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48">
+                <ChangeGoal c={c} can={goal.can} done={c.syllabus.filter(s => isDone(s.id))}><DropdownMenuItem onSelect={e => e.preventDefault()} className="min-h-10"><PencilLine />Change the goal</DropdownMenuItem></ChangeGoal>
+                <DropdownMenuSeparator />
+                <Confirm title="Delete this course?" text={`${c.upload_id ? 'The file, the course' : 'The course'}, its lessons and its reviews will be deleted. This cannot be undone.`} yes="Delete it" onYes={async () => { await deleteCourse(c); router.push('/home'); }}><DropdownMenuItem variant="destructive" onSelect={e => e.preventDefault()} className="min-h-10"><Trash2 />Delete course</DropdownMenuItem></Confirm>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
         <p className="mt-3 flex max-w-3xl gap-3 leading-7 sm:mt-4 sm:text-lg"><Flag className="mt-1 size-5 shrink-0 text-gold" />{goal.can}</p>
         <p className="mt-2 flex max-w-3xl gap-3 leading-7 text-muted-foreground max-sm:hidden"><Wrench className="mt-1 size-5 shrink-0" />{goal.project}</p>
@@ -85,7 +88,7 @@ function Loaded({ c }: { c: CourseRow }) {
                       </DropdownMenu>
                     </div>
                     {!fin && <p className="mt-1 text-[15px] leading-6 text-muted-foreground">{s.topics.join(', ')}</p>}
-                    {now && <p className="mt-2 text-[15px] leading-6">{s.makes && <>You make: {s.makes}</>}</p>}
+                    {!fin && s.makes && <p className={cn('mt-2 text-[15px] leading-6', !now && 'text-foreground/80')}>You make: {s.makes}</p>}
                     <p className={cn('flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground', fin ? 'mt-0.5' : 'mt-3')}>
                       {!fin && <span className="flex items-center gap-1.5"><Clock className="size-4" />{s.minutes || 20} min</span>}
                       {fin ? <span className="text-mint">Finished</span> : written(c.syllabus[i].id) && !now ? <span>Ready</span> : null}
@@ -117,6 +120,52 @@ function Add({ id }: { id: string }) {
       <input aria-label="Add a lesson on" value={text} onChange={e => setText(e.target.value)} maxLength={120} placeholder="Add a lesson on…" className={cn(field, 'h-11')} />
       <Button type="submit" variant="secondary" disabled={!text.trim()} busy={add.isPending}>Add</Button>
     </form>
+  );
+}
+
+function TimelineDialog({ c, goal, plan, doneKeys }: { c: CourseRow; goal: CourseRow['goal']; plan: CourseRow['syllabus']; doneKeys: Set<string> }) {
+  const [open, setOpen] = useState(false);
+  const doneCount = doneKeys.size;
+  const solidCount = Object.values(c.skills).filter(v => v === 'solid').length;
+  const totalSkills = Object.keys(c.skills).length;
+  const shareText = [
+    `# ${goal.title}`,
+    `Goal: ${goal.can}`,
+    `Project: ${goal.project}`,
+    `Progress: ${doneCount}/${plan.length} lessons · ${solidCount}/${totalSkills} ideas solid`,
+    '',
+    ...plan.map((s, i) => `${doneKeys.has(c.syllabus[i].id) ? '[x]' : '[ ]'} ${i + 1}. ${s.title}${s.makes ? ` — ${s.makes}` : ''}`),
+  ].join('\n');
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(shareText); toast.success('Project timeline copied.'); } catch { toast.error('Could not copy to clipboard.'); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button variant="secondary" size="sm"><Share2 className="size-4" /><span className="max-sm:hidden">Timeline</span></Button></DialogTrigger>
+      <DialogContent className="max-h-[85dvh] max-w-lg gap-4 overflow-y-auto p-6">
+        <DialogTitle className="text-2xl font-medium">Project timeline</DialogTitle>
+        <DialogDescription className="text-base">{goal.project}</DialogDescription>
+        <div className="flex flex-wrap gap-2 text-sm">
+          <span className="rounded-full bg-[#e1f5ee] px-3 py-1 font-medium text-[#0f6e56]">{doneCount}/{plan.length} lessons done</span>
+          <span className="rounded-full bg-muted px-3 py-1 font-medium text-foreground">{solidCount}/{totalSkills} ideas solid</span>
+        </div>
+        <ol className="grid gap-3 border-y py-4">
+          {plan.map((s, i) => {
+            const fin = doneKeys.has(c.syllabus[i].id);
+            return (
+              <li key={c.syllabus[i].id} className="flex gap-3">
+                <span className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium', fin ? 'bg-mint text-white' : 'bg-muted text-muted-foreground')}>{fin ? <Check className="size-3.5" /> : i + 1}</span>
+                <div className="min-w-0">
+                  <p className={cn('font-medium', !fin && 'text-muted-foreground')}>{s.title}</p>
+                  {s.makes && <p className="text-sm text-muted-foreground">{s.makes}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <Button onClick={() => void copy()} className="justify-self-start"><Copy />Copy shareable timeline</Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 

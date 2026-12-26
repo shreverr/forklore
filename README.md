@@ -6,12 +6,13 @@ Name something you want to be able to do. Forklore asks about your goal, checks 
 
 | Part | Provider |
 | --- | --- |
-| Goal questions, goal card, level check, syllabus, lessons, side lessons, feedback, marking short answers | Claude, through the `claude` command line |
+| Goal questions, goal card, level check, syllabus, lessons, side lessons, feedback | Claude through the `claude` CLI, or **Sarvam Token Factory** (`LLM_PROVIDER=sarvam`, or automatic fallback in `auto` mode) |
 | Reading PDFs, scans and Word files | Sarvam Document AI (Parse) |
-| Lesson voice and "Listen" | Sarvam Bulbul v3 |
-| Speaking a goal, an answer or an explanation | Sarvam Saaras v4 |
+| Lesson voice and live voice replies from Twig | Sarvam Bulbul v3 |
+| Speaking a goal, answer or voice question with custom lesson vocab | **Sarvam Dictate** (`/v2/dictate`), falling back to **Sarvam Saaras v4** |
 | Showing a lesson in the learner's language | Sarvam 105B, many texts at once, checked for script and numbers; Mayura redoes any text that fails |
-| Two-sentence answers about any selected words, and questions in a fork | Sarvam-105B conversations, streamed |
+| Streaming Ask Twig, Simpler / Deeper / Analogy rewrites, inline Forks, and workspace coaching | Sarvam-105B conversations, streamed |
+| Calibrated multilingual answer grading, Ask Twig intent & prerequisite-gap fork triage, and workspace output classification | **Sarvam Prism** (`/v2/systemone`, System-1 decisions API) |
 | Solving each quiz without the answer key | Sarvam-105B. Where it disagrees with the key, Claude solves the question afresh, and it is dropped if the key still looks wrong |
 | Sign-in and all saved data | Supabase, with row level security |
 

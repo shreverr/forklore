@@ -87,3 +87,13 @@ export const solveAloud = (qs: unknown, lesson: string) => ask(S.WorkedAnswers, 
 const inLang = (l: string) => (l === 'English' ? 'Answer in English.' : `Answer in simple, spoken ${l}. Keep technical words in English.`);
 export const peek = (c: Context, l: string) => `${tag('learner', { goal: c.goal, lesson: c.lesson })}\n${tag('passage', c.passage)}\nThe learner clicked ${tag('notes', c.text)} in that passage. Explain what it means here in at most two sentences. Start with the explanation and never repeat the tags. If you are unsure, say so. ${inLang(l)}`;
 export const answer = (c: Context & { paper?: string }, l: string) => `${tag('learner', { goal: c.goal, lesson: c.lesson })}\nThey are reading: ${tag('passage', c.passage)}\n${c.paper ? tag('paper', c.paper) : ''}\nThey ask: ${tag('notes', c.text)}\nAnswer in at most four sentences, and never repeat the tags.${c.paper ? ' Say "The paper says" only for things in the paper text above. If the paper does not answer it, say so first.' : ''} If you are unsure, say so. ${inLang(l)}`;
+export const reexplain = (c: { goal: string; lesson: string; passage: string; mode: 'simpler' | 'deeper' | 'analogy' }, l: string) => {
+  const how = c.mode === 'simpler'
+    ? 'Rewrite the idea in simpler, everyday words with one tiny concrete example. Two short paragraphs max, under 75 words.'
+    : c.mode === 'deeper'
+      ? 'Go deeper for an engineer: explain the mechanism, one real trade-off, and one edge case where the simple rule breaks. Two short paragraphs max, under 100 words.'
+      : 'Explain this using one vivid, concrete analogy from everyday life in India, then map it back to the technical idea in one sentence. Under 85 words.';
+  return `${tag('learner', { goal: c.goal, lesson: c.lesson })}\n${tag('passage', c.passage)}\n${how} Never repeat the tags or use markdown. ${inLang(l)}`;
+};
+export const projectCoach = (c: { goal: string; lesson: string; output: string; status: string }, l: string) =>
+  `${tag('learner', { goal: c.goal, lesson: c.lesson })}\nStatus estimate: ${c.status}.\nThe learner pasted this output or error from their own workspace:\n${tag('notes', c.output)}\nRespond as Twig, their calm guide: say what the output tells you, point out the single most important next check or fix, and keep it to at most four short sentences. Never ask them to paste API keys or passwords. Never repeat the tags or use markdown. ${inLang(l)}`;

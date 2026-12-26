@@ -87,7 +87,7 @@ type Practice = import('@/lib/schemas').Lesson['practise'];
 function Faded({ pr, raw, onOk }: { pr: Practice['faded']; raw: Practice['faded']; onOk: () => void }) {
   const [v, setV] = useState<Record<number, string>>({}), [say, setSay] = useState(''), blanks = raw.steps.flatMap((s, i) => (s.blank ? [i] : []));
   const check = useMutation({
-    mutationFn: () => Promise.all(blanks.map(i => { const s = raw.steps[i]; return judge({ kind: isNaN(num(s.blank)) ? 'text' : 'number', q: `${raw.task} ${s.text}`, answer: s.blank }, v[i]); })),
+    mutationFn: () => Promise.all(blanks.map(async i => { const s = raw.steps[i]; return (await judge({ kind: isNaN(num(s.blank)) ? 'text' : 'number', q: `${raw.task} ${s.text}`, answer: s.blank }, v[i])).ok; })),
     onSuccess: r => { const miss = r.indexOf(false); setSay(miss < 0 ? '' : `Look again at step ${blanks[miss] + 1}. The worked example makes the same move.`); if (miss < 0) onOk(); },
   });
   const bad = (i: number) => check.data?.[blanks.indexOf(i)] === false;
@@ -101,7 +101,7 @@ function Faded({ pr, raw, onOk }: { pr: Practice['faded']; raw: Practice['faded'
 }
 function Alone({ pr, raw, onOk }: { pr: NonNullable<Practice['alone']>; raw: NonNullable<Practice['alone']>; onOk: () => void }) {
   const [v, setV] = useState(''), [say, setSay] = useState(''), [hints, setHints] = useState(0);
-  const check = useMutation({ mutationFn: () => judge({ ...raw, q: raw.task }, v), onSuccess: ok => { setSay(ok ? '' : 'Not yet. A hint may help.'); if (ok) onOk(); } });
+  const check = useMutation({ mutationFn: async () => (await judge({ ...raw, q: raw.task }, v)).ok, onSuccess: ok => { setSay(ok ? '' : 'Not yet. A hint may help.'); if (ok) onOk(); } });
   return (
     <form onSubmit={async e => { e.preventDefault(); if (!v.trim()) return setSay('Write an answer first. A guess is fine.'); if (raw.kind === 'number' && isNaN(num(v))) return setSay('Type a number. Commas are fine.'); if (raw.kind === 'number' || await ensureUser()) check.mutate(); }}>
       <p className="mb-4 text-lg leading-8 font-medium">{pr.task}</p>

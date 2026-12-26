@@ -13,6 +13,7 @@ import { setPref } from '@/lib/stores';
 import { useLang } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import { useListen, useMic } from '@/lib/voice';
+import type { TranscribeOpts, TranscribeResult } from '@/lib/api';
 
 export const card = 'border bg-card';
 export const field = 'w-full rounded-md border border-input bg-background px-3.5 text-base placeholder:text-muted-foreground/80 focus-visible:border-lav focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-lav';
@@ -36,8 +37,8 @@ export function Sure({ ready, onPick, children, className }: { ready: boolean; o
   );
 }
 
-export function Mic1({ onText, className, label }: { onText: (t: string) => void; className?: string; label?: string }) {
-  const { state, toggle } = useMic(onText), rec = state === 'recording';
+export function Mic1({ onText, className, label, opts }: { onText: (t: string) => void; className?: string; label?: string; opts?: TranscribeOpts & { onResult?: (res: TranscribeResult) => void } }) {
+  const { state, toggle } = useMic(onText, opts), rec = state === 'recording';
   return (
     <Button variant={rec ? 'destructive' : 'ghost'} size={label ? 'default' : 'icon'} className={cn(rec && 'mb-0', label && 'px-3', className)} disabled={state === 'working'} aria-pressed={rec} aria-label={rec ? 'Stop recording' : 'Speak instead of typing'} onClick={() => void toggle()}>
       {state === 'working' ? <Loader2 className="size-5 animate-spin" /> : rec ? <Square className="size-4 animate-pulse fill-current" /> : <Mic className="size-5" />}

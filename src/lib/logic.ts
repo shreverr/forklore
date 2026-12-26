@@ -107,3 +107,39 @@ export function pieces(s: string): { text: string; id?: string }[] {
   if (at < s.length) out.push({ text: s.slice(at) });
   return out;
 }
+
+/* Secret guard: learners bring back outputs and errors, never API keys (ADR 0003). */
+const SECRET_RE = /\b(sk-[a-zA-Z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|ghp_[0-9A-Za-z]{24,}|xox[baprs]-[0-9A-Za-z-]{16,}|AKIA[0-9A-Z]{16})\b|api[_-]?key\s*[:=]\s*['"]?[a-zA-Z0-9_-]{16,}|bearer\s+[a-zA-Z0-9._-]{24,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i;
+export const looksLikeSecret = (s: string) => SECRET_RE.test(s);
+
+/* Forgiving streak: one rest day is allowed between active days without resetting the count. */
+export function streakInfo(dates: (string | Date)[], now: Date = new Date()): { days: number; activeToday: boolean; week: boolean[] } {
+  const dayKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  const shift = (d: Date, delta: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + delta));
+  const seen = new Set(dates.map(x => new Date(x)).filter(d => !isNaN(d.getTime())).map(dayKey));
+  const today = shift(now, 0), week = Array.from({ length: 7 }, (_, i) => seen.has(dayKey(shift(today, i - 6))));
+  const activeToday = seen.has(dayKey(today));
+  let start = activeToday ? 0 : seen.has(dayKey(shift(today, -1))) ? -1 : seen.has(dayKey(shift(today, -2))) ? -2 : 99;
+  if (start === 99) return { days: 0, activeToday: false, week };
+  let days = 0, missed = 0;
+  for (let i = start; i >= -365; i--) {
+    if (seen.has(dayKey(shift(today, i)))) { days++; missed = 0; }
+    else { missed++; if (missed > 1) break; }
+  }
+  return { days, activeToday, week };
+}
+
+/* Sarvam Prism probability triage: confident yes, confident no, or unsure (fall back to another check). */
+export const prismVerdict = (pYes: number, hi = 0.78, lo = 0.22): boolean | null => (pYes >= hi ? true : pYes <= lo ? false : null);
+
+/* Extracts short technical keyterms from a lesson for Sarvam Dictate custom vocabulary. */
+export function extractVocab(parts: string[], max = 40): string[] {
+  const seen = new Map<string, string>();
+  const add = (w: string) => { const c = w.trim().replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9+-]+$/g, ''); if (c.length < 2 || c.length > 36) return; const k = c.toLowerCase(); if (!seen.has(k)) seen.set(k, c); };
+  for (const s of parts) {
+    for (const m of s.matchAll(/\b([A-Z]{2,}[0-9A-Za-z-]*|[A-Z][a-z]+[A-Z][a-zA-Z0-9]*|[a-z]+_[a-z0-9_]+|[a-z]+[0-9]+[a-zA-Z0-9]*)\b/g)) add(m[1]);
+    if (s.length <= 40 && !s.includes('.')) add(s);
+    if (seen.size >= max) break;
+  }
+  return [...seen.values()].slice(0, max);
+}

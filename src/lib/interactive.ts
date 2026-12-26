@@ -30,16 +30,23 @@ export const toTranslate = (s: string) => s.replace(/\{(\w+)\}/g, '[$1]');
 const values = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
 export const fromTranslation = (english: string, translated: string | undefined) => { const t = translated?.replace(/\[(\w+)\]/g, '{$1}') ?? ''; return t && values(t) === values(english) ? t : english; };
 
-/** One question for each idea: the first one missed, or else the first. So an idea counts as known only when every question on it was right. */
-const asked = (doc: Doc, picks: Record<number, number>) => {
-  const by = new Map<string, { q: Quiz; ok: boolean }>();
-  doc.blocks.forEach((b, i) => { if (b.kind !== 'quiz') return; const idea = b.idea ?? doc.title, ok = picks[i] === b.right, had = by.get(idea); if (!had || (had.ok && !ok)) by.set(idea, { q: b, ok }); });
+/** One question for each idea: the weakest answer speaks for it, so a miss or lucky guess is never hidden. */
+const asked = (doc: Doc, picks: Record<number, number>, sure: Record<number, boolean> = {}, repaired: Record<number, boolean> = {}) => {
+  const rank = (ok: boolean, isSure: boolean) => (!ok ? 0 : isSure ? 2 : 1);
+  const by = new Map<string, { q: Quiz; ok: boolean; isSure: boolean; fixed?: boolean }>();
+  doc.blocks.forEach((b, i) => {
+    if (b.kind !== 'quiz') return;
+    const idea = b.idea ?? doc.title, ok = picks[i] === b.right, isSure = ok && (sure[i] ?? true), fixed = !ok && i in repaired ? repaired[i] : undefined, had = by.get(idea);
+    if (!had || rank(ok, isSure) < rank(had.ok, had.isSure)) by.set(idea, { q: b, ok, isSure, ...(fixed !== undefined && { fixed }) });
+  });
   return [...by];
 };
-/** What the answers showed about each idea. A question left out counts as not shown yet. */
-export const marksOf = (doc: Doc, picks: Record<number, number> = {}): QuizMark[] => asked(doc, picks).map(([idea, { ok }]) => ({ idea, ok, sure: ok, hints: 0 }));
+/** What the answers showed about each idea. A question left out or only guessed comes back tomorrow. */
+export const marksOf = (doc: Doc, picks: Record<number, number> = {}, sure: Record<number, boolean> = {}, repaired: Record<number, boolean> = {}): QuizMark[] =>
+  asked(doc, picks, sure, repaired).map(([idea, { ok, isSure, fixed }]) => ({ idea, ok, sure: isSure, hints: 0, ...(fixed !== undefined && { fixed }) }));
 /** The same questions as review cards, in the same order as marksOf. */
-export const cardsOf = (doc: Doc, picks: Record<number, number> = {}): QuizItem[] => asked(doc, picks).map(([idea, { q }]) => ({ idea, kind: 'choice', q: q.q, options: q.options, right: q.right, why: q.why, fix: q.why, hints: [], alt: q.alt ?? null }));
+export const cardsOf = (doc: Doc, picks: Record<number, number> = {}, sure: Record<number, boolean> = {}, repaired: Record<number, boolean> = {}): QuizItem[] =>
+  asked(doc, picks, sure, repaired).map(([idea, { q }]) => ({ idea, kind: 'choice', q: q.q, options: q.options, right: q.right, why: q.why, fix: q.why, hints: [], alt: q.alt ?? null }));
 
 /** Groups blocks so that each step ends with something to do. The last step may be text alone. `from` is the index of its first block. */
 export function steps<B extends { kind: string }>(blocks: B[]): { from: number; blocks: B[] }[] {

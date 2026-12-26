@@ -72,6 +72,19 @@ export const Draft = z.object({
 export const Interactive = z.object({ design: text, words: z.array(z.object({ key: text, text })), code: text });
 export const Feedback = z.object({ right: text, missing: text, wrong: text });
 export const Grade = z.object({ ok: z.boolean() });
+export const Triage = z.object({
+  intent: z.enum(['clarify', 'prerequisite_gap', 'deeper', 'off_topic']),
+  intentConfidence: z.number(),
+  needsFork: z.number(),
+  grounded: z.number(),
+  confusion: z.number(),
+  suggestedTopic: z.string().optional(),
+});
+export const ProjectVerdict = z.object({
+  status: z.enum(['working', 'concept_error', 'setup_error', 'needs_detail']),
+  confidence: z.number(),
+  readyForNext: z.number(),
+});
 export const Answers = z.object({ answers: z.array(z.object({ id: text, answer: text })) });
 export const WorkedAnswers = z.object({ answers: z.array(z.object({ id: text, working: text, answer: text })) });
 
@@ -101,3 +114,5 @@ export type Lesson = Omit<RawLesson, 'quiz' | 'video' | 'explore' | 'read' | 'pr
   practise: Omit<RawLesson['practise'], 'alone'> & { alone: RawLesson['practise']['alone'] | null };
 };
 export type Feedback = z.infer<typeof Feedback>;
+export type Triage = z.infer<typeof Triage>;
+export type ProjectVerdict = z.infer<typeof ProjectVerdict>;

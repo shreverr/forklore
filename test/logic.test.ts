@@ -2,7 +2,7 @@ import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import type { Lang } from '@/lib/langs';
 import { soundTranslation } from '@/server/sound';
-import { formula, num, sameNumber, mark, nextIdea, skillMap, nextGap, byIdea, findQuote, unmark, remark, tagged, pieces } from '@/lib/logic';
+import { formula, num, sameNumber, mark, nextIdea, skillMap, nextGap, byIdea, findQuote, unmark, remark, tagged, pieces, looksLikeSecret, streakInfo, prismVerdict, extractVocab } from '@/lib/logic';
 import { cardsOf, fromTranslation, interactivePage, marksOf, steps, toTranslate, UI } from '@/lib/interactive';
 import { checkDraft } from '@/server/check';
 
@@ -72,9 +72,35 @@ test('answers become marks and review cards in the same order, and a skipped que
   assert.deepEqual(cardsOf(doc).map(c => c.idea), ['One', 'Two', 'Three']);
   const twice = { title: 'T', blocks: [quiz('One'), { ...quiz('One'), q: 'Again?' }] };
   assert.deepEqual([marksOf(twice, { 0: 0 }).map(m => m.ok), cardsOf(twice, { 0: 0 }).map(c => c.q)], [[false], ['Again?']], 'two questions on one idea make one mark, and the missed one comes back');
+  const honest = marksOf(doc, { 1: 0, 2: 0 }, { 1: false }, { 2: true });
+  assert.deepEqual(honest.map(m => [m.idea, m.ok, m.sure, m.fixed]), [['One', true, false, undefined], ['Two', false, false, true], ['Three', false, false, undefined]]);
 });
 test('a draft loses its broken blocks, and a draft with nothing to do is rejected', () => {
   const raw = { title: 'T', promise: 'p', cast: [], can: ['a', 'b'], sources: [{ title: 'x', url: 'javascript:1' }], blocks: [{ kind: 'text' as const, text: 'Hello.' }, { kind: 'interactive' as const, brief: 'b', instead: 'i' }, { kind: 'interactive' as const, brief: 'no instead' }, quiz('One'), quiz('Bad', 9)].map(b => ({ ...b, alt: undefined })) };
   const { doc, notes } = checkDraft(raw); assert.deepEqual(doc.blocks.map(b => b.kind), ['text', 'interactive', 'quiz']); assert.equal(notes.length, 2); assert.equal(doc.sources!.length, 0);
   assert.throws(() => checkDraft({ ...raw, blocks: raw.blocks.filter(b => b.kind !== 'interactive') }), /no interactive/);
+});
+test('secret guard catches API keys and ignores normal logs', () => {
+  assert.ok(looksLikeSecret('OPENAI_API_KEY=sk-1234567890abcdefghijklmnop'));
+  assert.ok(looksLikeSecret('Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc'));
+  assert.ok(looksLikeSecret('AIzaSyD1234567890abcdefghijklmnopqrstuvwx'));
+  assert.ok(!looksLikeSecret('TypeError: cannot read property cache_hit of undefined'));
+  assert.ok(!looksLikeSecret('p95 latency dropped from 420ms to 38ms after adding Redis'));
+});
+test('forgiving streak allows one rest day and resets after two', () => {
+  const now = new Date('2026-12-26T10:00:00Z');
+  const s1 = streakInfo(['2026-12-26T09:00:00Z', '2026-12-24T09:00:00Z', '2026-12-23T09:00:00Z'], now);
+  assert.equal(s1.days, 3); assert.equal(s1.activeToday, true); assert.equal(s1.week.length, 7);
+  const s2 = streakInfo(['2026-12-23T09:00:00Z'], now);
+  assert.equal(s2.days, 0); assert.equal(s2.activeToday, false);
+});
+test('prism verdict keeps confident answers and defers borderline ones', () => {
+  assert.equal(prismVerdict(0.9), true);
+  assert.equal(prismVerdict(0.1), false);
+  assert.equal(prismVerdict(0.5), null);
+});
+test('extractVocab collects technical terms without duplicates', () => {
+  const v = extractVocab(['Consistent hashing and KV cache', 'Use kv_cache or HTTP2 with LoRA and LoRA']);
+  assert.ok(v.includes('KV') && v.includes('kv_cache') && v.includes('HTTP2') && v.includes('LoRA'));
+  assert.equal(v.filter(x => x.toLowerCase() === 'lora').length, 1);
 });

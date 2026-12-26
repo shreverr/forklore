@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { interactivePage, type Made } from '@/lib/interactive';
 import { Oops } from './ai';
 
-const chrome = () => process.env.CHROME_BIN || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
+const chrome = () => process.env.CHROME_BIN || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium');
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'";
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const outer = (html: string) => `<!doctype html><meta charset="utf-8"><iframe id="f" sandbox="allow-scripts" width="390" height="900" srcdoc="${attr(html)}"></iframe>
@@ -28,7 +28,17 @@ export async function tryOut(made: Made): Promise<string[]> {
     let body = ''; req.on('data', d => { body += d; }).on('end', () => { res.end(); report((JSON.parse(body) as string[]).slice(0, 12)); });
   });
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
-  const browser = spawn(/* turbopackIgnore: true */ chrome(), ['--headless=new', `--user-data-dir=${profile}`, '--no-first-run', '--disable-extensions', '--disable-background-networking', `http://127.0.0.1:${(server.address() as AddressInfo).port}/`], { stdio: 'ignore' });
+  const flags = [
+    '--headless=new',
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
+    ...(process.env.CHROME_NO_SANDBOX === '1' ? ['--no-sandbox', '--disable-setuid-sandbox'] : []),
+  ];
+  const browser = spawn(/* turbopackIgnore: true */ chrome(), [...flags, `http://127.0.0.1:${(server.address() as AddressInfo).port}/`], { stdio: 'ignore' });
   const closed = new Promise<void>(r => browser.on('close', () => r()));
   browser.on('error', () => fail(new Oops(503, 'Chrome is needed on the server to check interactives. Install it, or set CHROME_BIN.')));
   browser.on('close', () => fail(new Oops(502, 'The browser that checks interactives closed too early.')));

@@ -18,16 +18,27 @@ async function post(path: string, body: BodyInit, type: string): Promise<Respons
 }
 const send = <K extends Name>(name: K, input: Input<K>) => post(name, JSON.stringify(input), 'application/json');
 
-export const api = async <K extends Exclude<Name, 'tts' | 'peek' | 'ask'>>(name: K, input: Input<K>): Promise<Output<K>> => (await send(name, input)).json();
+type StreamAction = 'peek' | 'ask' | 'reexplain' | 'projectCoach';
+export const api = async <K extends Exclude<Name, 'tts' | StreamAction>>(name: K, input: Input<K>): Promise<Output<K>> => (await send(name, input)).json();
 export const speech = async (input: Input<'tts'>): Promise<Blob> => (await send('tts', input)).blob();
 export const upload = async (file: File): Promise<Upload> => (await post(`upload?${new URLSearchParams({ name: file.name, lang: 'en-IN' })}`, file, 'application/octet-stream')).json();
-export const transcribe = async (audio: Blob): Promise<{ text: string }> => (await post('stt', audio, audio.type)).json();
+export type TranscribeOpts = { mode?: 'dictate' | 'saaras'; lang?: string; vocab?: string[]; context?: string };
+export type TranscribeResult = { text: string; transcript?: string; lang: string; engine?: 'dictate' | 'saaras' };
+export const transcribe = async (audio: Blob, opts?: TranscribeOpts): Promise<TranscribeResult> => {
+  const params = new URLSearchParams();
+  if (opts?.mode) params.set('mode', opts.mode);
+  if (opts?.lang) params.set('lang', opts.lang);
+  if (opts?.vocab?.length) params.set('vocab', JSON.stringify(opts.vocab.slice(0, 60)));
+  if (opts?.context) params.set('context', opts.context.slice(0, 400));
+  const qs = params.toString();
+  return (await post(qs ? `stt?${qs}` : 'stt', audio, audio.type)).json();
+};
 
 /** The model sometimes repeats the clicked words with the tag they came in. */
 export const tidy = (t: string) => t.replace(/<(notes|passage|learner|paper)>[^<]*<\/\1>\s*/g, '').replace(/<\/?(notes|passage|learner|paper)>/g, '').replace(/^<[^>]*$/, '');
 
 /** Quick answers arrive word by word. onText gets everything so far. */
-export async function stream<K extends 'peek' | 'ask'>(name: K, input: Input<K>, onText: (all: string) => void): Promise<string> {
+export async function stream<K extends StreamAction>(name: K, input: Input<K>, onText: (all: string) => void): Promise<string> {
   const r = await send(name, input), reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
   let all = '';
   for (;;) { const { done, value } = await reader.read(); if (done) break; all += value; onText(tidy(all)); }

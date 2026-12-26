@@ -1,6 +1,6 @@
 'use client';
 import { useSelector } from '@tanstack/react-store';
-import { ArrowRight, Brain, CalendarClock, CirclePlay, FileText, Hammer, Trophy } from 'lucide-react';
+import { ArrowRight, Brain, CalendarClock, CirclePlay, FileText, Flame, Hammer, Sparkles, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { day, Failed } from '@/components/app/bits';
 import { Composer } from '@/components/app/composer';
@@ -8,6 +8,7 @@ import { Meter } from '@/components/art/meter';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCourses, useDue, useNextReview, useProgress } from '@/lib/data';
+import { streakInfo } from '@/lib/logic';
 import { useUser } from '@/lib/session';
 import { draft } from '@/lib/stores';
 import { useL, useLang } from '@/lib/translate';
@@ -20,8 +21,16 @@ export default function HomePage() {
   if (courses.isError) return <Failed message={courses.error.message} retry={() => { void courses.refetch(); }} />;
 
   const finished = new Set((progress.data ?? []).filter(p => p.quiz).map(p => p.course_id + p.key));
+  const written = new Set((progress.data ?? []).map(p => p.course_id + p.key));
   const rows = (courses.data ?? []).map((c, i) => { const next = c.syllabus.findIndex(s => !finished.has(c.id + s.id)); return { ...c, name: list[i].title, plan: list[i].plan, next, done: c.syllabus.filter(s => finished.has(c.id + s.id)).length }; });
   const now = rows.find(r => r.next >= 0 && r.done) ?? rows.find(r => r.next >= 0);
+  const totalDone = rows.reduce((n, r) => n + r.done, 0);
+  const solidSkills = rows.reduce((n, r) => n + Object.values(r.skills).filter(s => s === 'solid').length, 0);
+  const streak = streakInfo([
+    ...(progress.data ?? []).flatMap(p => [p.lastAt, p.created_at].filter((x): x is string => !!x)),
+    ...(courses.data ?? []).map(c => c.created_at),
+  ]);
+  const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   const resume = setup && (
     <Link href="/new" className="rounded-lg flex items-center gap-4 border border-dashed border-input p-4 transition-colors hover:border-lav hover:bg-accent/40">
@@ -46,13 +55,31 @@ export default function HomePage() {
             <div className="relative flex flex-col rounded-[20px] bg-muted p-6 sm:p-7">
               <p className="text-sm text-foreground/75">{now.name}</p>
               <h2 className="mt-2 mb-6 text-2xl leading-8 font-medium">{now.plan[now.next]}</h2>
-              <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-4"><Button asChild variant="gold"><Link href={`/lesson/${now.id}/${encodeURIComponent(now.syllabus[now.next].id)}`}>{now.done ? 'Next lesson' : 'Start lesson 1'}<ArrowRight /></Link></Button><span className="font-mono text-sm text-foreground/75">{now.syllabus[now.next].minutes || 20} min</span></div>
+              <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-4">
+                <Button asChild variant="gold"><Link href={`/lesson/${now.id}/${encodeURIComponent(now.syllabus[now.next].id)}`}>{now.done ? 'Next lesson' : 'Start lesson 1'}<ArrowRight /></Link></Button>
+                <span className="font-mono text-sm text-foreground/75">{now.syllabus[now.next].minutes || 20} min</span>
+                {written.has(now.id + now.syllabus[now.next].id) && <span className="inline-flex items-center gap-1 rounded-full bg-[#e1f5ee] px-2.5 py-0.5 text-xs font-medium text-[#0f6e56]"><Sparkles className="size-3" />Ready to open</span>}
+              </div>
             </div>
           ) : <div className="rounded-[20px] flex items-center gap-4 border bg-card p-6"><Trophy className="size-7 text-gold" /><p>Every lesson is finished. Set a new goal below.</p></div>}
           {!!due.length && <div className="rounded-[20px] flex flex-col border bg-card p-6 sm:p-7">
             <Brain className="size-6 text-gold" /><p className="mt-4 font-medium tracking-tight text-4xl">{due.length}</p><p className="mt-1 mb-6 text-muted-foreground">{due.length === 1 ? 'idea is due for review' : 'ideas are due for review'}</p>
             <Button asChild className="mt-auto self-start"><Link href="/review">Review now</Link></Button>
           </div>}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border bg-card px-5 py-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <span className="inline-flex items-center gap-2 font-medium"><Flame className={cn('size-4', streak.days ? 'text-coral' : 'text-muted-foreground')} />{streak.days} {streak.days === 1 ? 'day' : 'days'} streak <span className="font-normal text-muted-foreground">(1 rest day allowed)</span></span>
+            <span className="text-muted-foreground"><strong className="font-medium text-foreground">{totalDone}</strong> {totalDone === 1 ? 'lesson' : 'lessons'} finished</span>
+            <span className="text-muted-foreground"><strong className="font-medium text-foreground">{solidSkills}</strong> {solidSkills === 1 ? 'idea' : 'ideas'} solid</span>
+          </div>
+          <div aria-label="Last 7 days activity" className="flex items-center gap-1.5">
+            {streak.week.map((on, i) => {
+              const d = new Date(Date.now() - (6 - i) * 864e5);
+              const label = dayLabels[(d.getUTCDay() + 6) % 7];
+              return <span key={i} title={on ? 'Active' : 'Rest day'} className={cn('grid size-7 place-items-center rounded-full font-mono text-[11px]', on ? 'bg-mint text-white' : 'bg-muted text-muted-foreground')}>{label}</span>;
+            })}
+          </div>
         </div>
         {!due.length && upcoming && <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><CalendarClock className="size-4 shrink-0 text-lav" />Nothing to review today. Next: {day(upcoming, lang)}.</p>}
         {resume && <div className="mt-4">{resume}</div>}
