@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { upload } from '@/lib/api';
 import { ensureUser } from '@/lib/session';
-import { beginDraft } from '@/lib/stores';
+import { beginDraft, draft } from '@/lib/stores';
 import { cn } from '@/lib/utils';
 import { Mic1, Waiting } from './bits';
 
@@ -22,8 +22,16 @@ const TYPES = '.pdf,.docx,.txt,.md,.png,.jpg,.jpeg';
 /** Where every course starts: say a goal, type it, or drop a file. */
 export function Composer({ examples }: { examples?: boolean }) {
   const [goal, setGoal] = useState(''), [over, setOver] = useState(false), box = useRef<HTMLTextAreaElement>(null), file = useRef<HTMLInputElement>(null), router = useRouter();
-  const start = async (text: string) => { if (!text.trim()) return box.current?.focus(); if (!await ensureUser()) return; beginDraft({ step: 'questions', goal: text.trim() }); router.push('/new'); };
-  const read = useMutation({ mutationKey: ['upload'], mutationFn: upload, onSuccess: up => { beginDraft({ step: 'overview', upload: up }); router.push('/new'); } });
+  const start = async (text: string) => { if (!text.trim()) return box.current?.focus(); beginDraft({ step: 'questions', goal: text.trim() }); if (await ensureUser()) router.push('/new'); };   // kept first, because an email link leaves this page
+  const read = useMutation({
+    mutationKey: ['upload'], mutationFn: upload, onMutate: () => location.pathname,
+    onSuccess: (up, _file, from) => {
+      const open = () => { beginDraft({ step: 'overview', upload: up }); router.push('/new'); };
+      if (location.pathname === from) return open();
+      if (!draft.get()) beginDraft({ step: 'overview', upload: up });   // waits on the home page
+      toast.success('Your file is ready.', { action: { label: 'Open', onClick: open }, duration: Infinity });   // a learner who went elsewhere is not pulled away
+    },
+  });
   const reading = useMutationState({ filters: { mutationKey: ['upload'], status: 'pending' }, select: m => (m.state.variables as File).name })[0];   // shared, because signing in redraws this page mid-upload
   const take = async (f?: File) => {
     if (!f) return;

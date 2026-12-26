@@ -7,6 +7,7 @@ import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Failed, field, LangSelect, Mic1, Options, SignedOut, Sure, Waiting } from '@/components/app/bits';
 import { SkillMap } from '@/components/app/skill-map';
 import { Button } from '@/components/ui/button';
@@ -64,7 +65,8 @@ function Questions({ d }: { d: Draft }) {
   if (error) return <Failed message={error.message} retry={retry} />;
   if (!qs) return <Waiting title="Thinking about your goal"><p>A few questions decide what to teach and what to leave out.</p></Waiting>;
   const i = at ?? (first < 0 ? qs.length - 1 : first), q = qs[i], last = i === qs.length - 1, answer = d.answers[i] ?? '';
-  const put = (v: string) => patchDraft({ answers: { ...d.answers, [i]: v } }), on = () => (last ? go('card', { card: undefined }) : setAt(i + 1));
+  // Answering also pins this question, or the first letter typed would move on to the next empty one.
+  const put = (v: string) => { setAt(i); patchDraft({ answers: { ...d.answers, [i]: v } }); }, on = () => (last ? go('card', { card: undefined }) : setAt(i + 1));
   return (
     <form onSubmit={e => { e.preventDefault(); on(); }}>
       <p className="mb-6 border-l-2 border-lav pl-4 text-muted-foreground">{d.goal}</p>
@@ -172,8 +174,9 @@ function Plan({ d }: { d: Draft }) {
       const [{ id }] = await rows<{ id: string }[]>(supabase.from('courses').insert({ title: d.card!.title.slice(0, 200), goal: d.card, skills: d.skills, syllabus: plan, upload_id: d.upload?.id ?? null }).select('id'));
       await queryClient.invalidateQueries({ queryKey: ['courses'] });
       prepareLesson(id, plan[0].id);   // written while the learner reads the plan
-      if (draft.get()?.id === d.id) dropDraft();
-      router.push(`/course/${id}`);
+      const mine = draft.get()?.id === d.id, open = () => router.push(`/course/${id}`);
+      if (mine && location.pathname === '/new') open(); else toast.success('Your course is ready.', { action: { label: 'Open', onClick: open }, duration: 15000 });   // whoever left while it was written is not pulled back
+      if (mine) dropDraft();
       return id;
     },
   });

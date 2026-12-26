@@ -75,8 +75,8 @@ export default function HomePage() {
           </div>
           <div aria-label="Last 7 days activity" className="flex items-center gap-1.5">
             {streak.week.map((on, i) => {
-              const d = new Date(Date.now() - (6 - i) * 864e5);
-              const label = dayLabels[(d.getUTCDay() + 6) % 7];
+              const d = new Date(); d.setDate(d.getDate() - (6 - i));
+              const label = dayLabels[(d.getDay() + 6) % 7];
               return <span key={i} title={on ? 'Active' : 'Rest day'} className={cn('grid size-7 place-items-center rounded-full font-mono text-[11px]', on ? 'bg-mint text-white' : 'bg-muted text-muted-foreground')}>{label}</span>;
             })}
           </div>

@@ -149,10 +149,10 @@ export const ACTIONS = {
   triage: action(context.extend({ text: line(1000) }), async (u, c): Promise<Triage> => {
     spend(u.id, 1);
     const a = await decide({ goal: c.goal, lesson: c.lesson, passage: c.passage, question: c.text }, {
-      intent: { type: 'choice', instructions: 'Classify what the learner needs from this question.', options: ['clarify', 'prerequisite_gap', 'deeper', 'off_topic'] },
+      intent: { type: 'choice', instructions: 'Classify what the learner needs from this question.', criteria: { clarify: 'Wants something on the page explained again or more clearly', prerequisite_gap: 'Is missing an earlier idea that the page takes for granted', deeper: 'Understands the page and wants to know more', off_topic: 'Asks about something the lesson does not cover' } },
       needsFork: { type: 'noul', instructions: 'Is the learner likely missing a prerequisite concept that deserves a short side explanation before continuing?' },
       grounded: { type: 'noul', instructions: 'Can this question be answered from the lesson passage alone?' },
-      confusion: { type: 'score', instructions: 'Rate how confused or stuck the learner seems (1 = curious and confident, 5 = blocked and confused).', levels: 5 },
+      confusion: { type: 'score', instructions: 'Rate how confused or stuck the learner seems.', criteria: ['Curious and confident', 'Mostly following', 'Unsure', 'Confused', 'Blocked and confused'] },
     });
     const pick = String(a.intent?.choice ?? 'clarify');
     const intent = (['clarify', 'prerequisite_gap', 'deeper', 'off_topic'].includes(pick) ? pick : 'clarify') as Triage['intent'];
@@ -161,7 +161,7 @@ export const ACTIONS = {
       intentConfidence: Number(a.intent?.confidence ?? 0.5),
       needsFork: Number(a.needsFork?.noul ?? 0),
       grounded: Number(a.grounded?.noul ?? 0.5),
-      confusion: Number(a.confusion?.score ?? 2),
+      confusion: Number(a.confusion?.score ?? 1) + 1,
     };
   }),
   /** Checks a workspace output or error pasted at the end of a lesson (ADR 0003). Refuses obvious secrets. */
@@ -170,7 +170,7 @@ export const ACTIONS = {
     spend(u.id, 1);
     try {
       const a = await decide({ goal: c.goal, lesson: c.lesson, output: c.output }, {
-        status: { type: 'choice', instructions: 'Classify this workspace output or error from a learner building their project.', options: ['working', 'concept_error', 'setup_error', 'needs_detail'] },
+        status: { type: 'choice', instructions: 'Classify this workspace output or error from a learner building their project.', criteria: { working: 'It runs and gives a sensible result', concept_error: 'It shows a misunderstanding of the idea being learned', setup_error: 'Something is wrong with installation, paths, versions, keys or configuration', needs_detail: 'Too little is shown to tell' } },
         readyForNext: { type: 'noul', instructions: 'Does this output show enough progress to move to the next lesson?' },
       });
       const pick = String(a.status?.choice ?? 'needs_detail');

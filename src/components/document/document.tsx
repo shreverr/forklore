@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { LangSelect } from '@/components/app/bits';
 import { Twig } from '@/components/art/twig';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { api, stream } from '@/lib/api';
 import { fromTranslation, interactivePage, isPending, marksOf, steps, toTranslate, UI, type Block, type Doc, type Made, type Quiz as QuizBlock } from '@/lib/interactive';
 import { extractVocab, looksLikeSecret } from '@/lib/logic';
@@ -17,7 +18,7 @@ import { ensureUser } from '@/lib/session';
 import { useL, useLang } from '@/lib/translate';
 import type { LessonState } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useListen } from '@/lib/voice';
+import { hush, useListen } from '@/lib/voice';
 import { AskTwig, type AskTrigger } from './ask';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,6 +42,8 @@ export function Document({ doc, goal, close, next, state = {}, onState, onFinish
   ]), [doc]);
   const interactivesCount = doc.blocks.filter(b => b.kind === 'interactive').length;
   const quizzesCount = doc.blocks.filter(b => b.kind === 'quiz').length;
+
+  useEffect(() => hush, []);
 
   const patch = (p: Partial<LessonState>) => {
     latest.current = { ...latest.current, ...p, lastAt: new Date().toISOString() };
@@ -201,7 +204,7 @@ export function Document({ doc, goal, close, next, state = {}, onState, onFinish
         passage={passage}
         vocab={vocab}
         trigger={trigger}
-        onFork={(text, ctx) => setForkReq({ text, passage: ctx })}
+        onFork={(text, ctx) => void ensureUser().then(ok => { if (ok) setForkReq({ text, passage: ctx }); })}
       />
     </div>
   );
@@ -219,19 +222,21 @@ const ALT_META: { id: AltMode; label: string; icon: typeof Sparkles }[] = [
 function Words({ id, goal, lesson, text, sourceText, code }: { id: string; goal: string; lesson: string; text: string; sourceText: string; code?: string }) {
   const lang = useLang();
   const { on, loading, toggle } = useListen(id, [text]);
-  const [alt, setAlt] = useState<{ mode: AltMode; text: string; busy: boolean } | null>(null);
+  const [alt, setAlt] = useState<{ mode: AltMode; text: string } | null>(null), run = useRef(0);   // only the latest request may write
+  const closeAlt = () => { run.current++; setAlt(null); };
 
   const runAlt = async (mode: AltMode) => {
-    if (alt?.mode === mode && !alt.busy) return setAlt(null);
+    if (alt?.mode === mode) return closeAlt();
     if (!await ensureUser()) return;
-    setAlt({ mode, text: '', busy: true });
+    const me = ++run.current;
+    setAlt({ mode, text: '' });
     try {
       await stream('reexplain', { goal: goal.slice(0, 1500), lesson: lesson.slice(0, 500), passage: (code ? `${code}\n${sourceText}` : sourceText).slice(0, 3000), mode, lang }, chunk => {
-        setAlt({ mode, text: chunk, busy: true });
+        if (me === run.current) setAlt({ mode, text: chunk });
       });
-      setAlt(a => (a ? { ...a, busy: false } : a));
     } catch (e) {
-      setAlt(null);
+      if (me !== run.current) return;
+      closeAlt();
       toast.error((e as Error).message);
     }
   };
@@ -269,7 +274,7 @@ function Words({ id, goal, lesson, text, sourceText, code }: { id: string; goal:
         <div role="status" className="rounded-[18px] border bg-muted p-4 text-[16px] leading-7">
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="text-xs font-medium tracking-wide text-lav uppercase">{alt.mode} · Sarvam 105B</span>
-            <button type="button" onClick={() => setAlt(null)} aria-label="Close alternative explanation" className="text-muted-foreground hover:text-foreground"><X className="size-4" /></button>
+            <button type="button" onClick={closeAlt} aria-label="Close alternative explanation" className="text-muted-foreground hover:text-foreground"><X className="size-4" /></button>
           </div>
           {alt.text ? alt.text.split('\n\n').map((p, i) => <p key={i} className={i > 0 ? 'mt-2' : undefined}>{p}</p>) : <Loader2 aria-label="Rewriting" className="size-4 animate-spin text-lav" />}
         </div>
@@ -285,13 +290,14 @@ function DocForkCard({
 }) {
   const [data, setData] = useState<Fork | null>(null);
   const [err, setErr] = useState('');
+  const [tries, setTries] = useState(0);
   const [pick, setPick] = useState<number | null>(null);
   const said = useL(data);
 
   useEffect(() => {
     let alive = true;
+    setErr('');
     (async () => {
-      if (!await ensureUser()) return onClose();
       try {
         const res = await api('docFork', { goal: goal.slice(0, 1500), lesson: lesson.slice(0, 500), passage: passage.slice(0, 3000), text: topic.slice(0, 300) });
         if (alive) setData(res);
@@ -301,22 +307,22 @@ function DocForkCard({
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch once per fork request
-  }, [topic]);
+  }, [topic, tries]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Side fork: ${topic}`} className="fixed inset-0 z-50 grid place-items-center bg-foreground/25 p-4 backdrop-blur-[2px]">
-      <div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-[24px] border bg-background p-6 shadow-xl">
+    <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="block max-h-[85dvh] overflow-y-auto rounded-[24px]">
         <div className="mb-4 flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-lav"><GitFork className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-lav uppercase">Quick fork</p>
-            <h2 className="text-xl leading-snug font-medium">{said?.title ?? topic}</h2>
+            <DialogTitle className="text-xl leading-snug font-medium">{said?.title ?? topic}</DialogTitle>
           </div>
           <Button variant="ghost" size="icon" aria-label="Close fork" onClick={onClose}><X className="size-5" /></Button>
         </div>
 
         {err ? (
-          <p className="text-sm text-coral">{err}</p>
+          <div role="alert" className="grid justify-items-start gap-3"><p className="text-sm text-coral">{err}</p><Button size="sm" onClick={() => setTries(n => n + 1)}>Try again</Button></div>
         ) : !said || !data ? (
           <div className="flex items-center gap-3 py-8 text-muted-foreground"><Loader2 className="size-5 animate-spin text-lav" />Writing a quick side explanation…</div>
         ) : (
@@ -348,8 +354,8 @@ function DocForkCard({
             <Button onClick={onClose} className="justify-self-end">{pick != null ? 'Return to lesson' : 'Close'}</Button>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -391,6 +397,7 @@ function Quiz({
   const [altPick, setAltPick] = useState<number | null>(null);
   const done = picked != null;
   const wrong = done && picked !== quiz.right;
+  const altDone = altPick != null || repaired != null;   // the saved result outlives a reload, the tapped option does not
   const altSaid = useL(quiz.alt);
   return (
     <div className="mb-7 rounded-[20px] border p-5">
@@ -436,17 +443,17 @@ function Quiz({
               <button
                 key={i}
                 type="button"
-                disabled={altPick != null}
+                disabled={altDone}
                 onClick={() => { setAltPick(i); onRepair(i === quiz.alt!.right); }}
                 className={cn(
                   'min-h-11 rounded-[12px] bg-background px-4 py-2 text-left text-[15px] enabled:hover:bg-accent/60',
-                  altPick != null && i === quiz.alt!.right && 'bg-mint font-medium text-white',
+                  altDone && i === quiz.alt!.right && 'bg-mint font-medium text-white',
                   altPick === i && i !== quiz.alt!.right && 'bg-coral/15 text-destructive',
                 )}
               >{o}</button>
             ))}
           </div>
-          {(altPick != null || repaired != null) && (
+          {altDone && (
             <p className="mt-2.5 text-sm font-medium text-foreground/85">
               {(repaired ?? (altPick === quiz.alt!.right)) ? 'Better — it still comes back tomorrow to lock it in.' : 'No worries. This idea comes back tomorrow.'}
             </p>
@@ -573,19 +580,15 @@ function End({
     try { await navigator.clipboard.writeText(line); toast.success('Copied a short learning update.'); } catch { toast.error('Could not copy to clipboard.'); }
   };
 
-  if (onFinish && !S.quiz) return (
-    <>
+  const finishing = onFinish && !S.quiz;
+  return (
+    <div className={finishing ? undefined : 'grid gap-6'}>
+      {/* One place before and after finishing, so Twig's feedback stays on screen. */}
       <WorkspaceCheckIn goal={goal} lesson={doc.title} savedNote={S.projectNote} savedStatus={S.projectStatus} onSave={onSaveProject} />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-7">
+      {finishing ? <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-7">
         <Button size="lg" onClick={onFinish}><Check />Finish lesson</Button>
         {left > 0 && <p className="text-base text-muted-foreground">{left === 1 ? 'You skipped one question. It comes' : `You skipped ${left} questions. They come`} back in tomorrow’s review.</p>}
-      </div>
-    </>
-  );
-  return (
-    <div className="grid gap-6">
-      <WorkspaceCheckIn goal={goal} lesson={doc.title} savedNote={S.projectNote} savedStatus={S.projectStatus} onSave={onSaveProject} />
-      <div role="status" className="grid gap-7 rounded-[20px] bg-muted p-6">
+      </div> : <div role="status" className="grid gap-7 rounded-[20px] bg-muted p-6">
         {!!can.length && <section><h2 className="mb-3 text-[22px] font-medium">What you can do now</h2><ul className="grid gap-2">{can.map(c => <li key={c} className="flex gap-3 leading-7"><Check className="mt-1 size-5 flex-none text-mint" />{c}</li>)}</ul></section>}
         {!!shownMarks.length && <section><h2 className="mb-3 text-[22px] font-medium">Your ideas</h2>
           <ul className="grid gap-2">{shownMarks.map((m, i) => { const st = statusOf(m); return <li key={i} className="flex gap-3 leading-7">{m.ok && m.sure ? <CircleCheck className="mt-1 size-5 flex-none text-mint" /> : <CircleDot className="mt-1 size-5 flex-none text-gold" />}<span className="flex-1">{names[i]}</span><span className={cn('text-sm sm:text-base', st.tone)}>{st.label}</span></li>; })}</ul>
@@ -595,7 +598,7 @@ function End({
           <Button variant="outline" size="lg" onClick={() => void share()}><Copy />Copy update</Button>
         </div>
         {!!doc.sources?.length && <section className="border-t pt-5 text-base"><h2 className="mb-2 font-medium">Where the facts come from</h2><ul className="grid gap-1.5">{doc.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-start gap-2 text-lav underline-offset-4 hover:underline"><ExternalLink className="mt-1.5 size-4 flex-none" />{s.title}</a></li>)}</ul></section>}
-      </div>
+      </div>}
     </div>
   );
 }

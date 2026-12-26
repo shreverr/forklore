@@ -19,7 +19,9 @@ export async function judge(q: Markable & { q: string }, given: string): Promise
   return api('grade', { q: q.q, answer: q.answer ?? '', accept: q.accept, given });
 }
 /** The second question on the same idea. Nothing of the first one's answer may carry over. */
-export const otherVersion = (q: QuizItem): QuizItem => ({ ...q, hints: [], options: undefined, right: undefined, answer: undefined, accept: undefined, ...q.alt, alt: null });
+export const otherVersion = (q: QuizItem): QuizItem => ({ ...q, hints: [], options: undefined, right: undefined, answer: undefined, accept: undefined, ...q.alt, alt: null, why: elsewhere(q, q.why), fix: elsewhere(q, q.fix) });
+/** Explanations are written for the first version. A sum in them would contradict the second one's numbers. */
+const elsewhere = (q: QuizItem, text: string) => (q.kind === 'number' && text ? `With the numbers from your lesson: ${text}` : text);
 
 /** A miss gives another explanation, then a fresh question on the same idea. */
 export function Question({ item, last, onDone }: { item: QuizItem; last: boolean; onDone: (m: Mark) => void }) {

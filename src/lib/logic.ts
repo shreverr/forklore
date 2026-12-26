@@ -112,10 +112,10 @@ export function pieces(s: string): { text: string; id?: string }[] {
 const SECRET_RE = /\b(sk-[a-zA-Z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|ghp_[0-9A-Za-z]{24,}|xox[baprs]-[0-9A-Za-z-]{16,}|AKIA[0-9A-Z]{16})\b|api[_-]?key\s*[:=]\s*['"]?[a-zA-Z0-9_-]{16,}|bearer\s+[a-zA-Z0-9._-]{24,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/i;
 export const looksLikeSecret = (s: string) => SECRET_RE.test(s);
 
-/* Forgiving streak: one rest day is allowed between active days without resetting the count. */
+/* Forgiving streak: one rest day is allowed between active days without resetting the count. Days are the learner's own, not UTC. */
 export function streakInfo(dates: (string | Date)[], now: Date = new Date()): { days: number; activeToday: boolean; week: boolean[] } {
-  const dayKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-  const shift = (d: Date, delta: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + delta));
+  const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const shift = (d: Date, delta: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta);
   const seen = new Set(dates.map(x => new Date(x)).filter(d => !isNaN(d.getTime())).map(dayKey));
   const today = shift(now, 0), week = Array.from({ length: 7 }, (_, i) => seen.has(dayKey(shift(today, i - 6))));
   const activeToday = seen.has(dayKey(today));

@@ -25,6 +25,9 @@ function makePlayer(chapters: Chapter[]) {
   const time = () => { let total = 0; for (const l of lines) { l.at = total; total += l.d; } set({ total }); };
   const lastOf = (ch: number) => lines.findLastIndex(l => l.ch === ch), firstOf = (ch: number) => lines.findIndex(l => l.ch === ch);
 
+  /** The video stops at the end, and after a part that has a question. A part can lose its question in checking. */
+  const stops = (i: number) => i === lines.length - 1 || (i === lastOf(lines[i].ch) && !!chapters[lines[i].ch].question);
+
   async function speak(my: number) {
     voiced = false; hold = false; set({ say: '' });
     if (!prefs.get().voice || !audio) return;
@@ -40,7 +43,7 @@ function makePlayer(chapters: Chapter[]) {
       const after = lines[store.get().i + 1]; if (after) clip(after.say).catch(() => {});
     } catch (e) { here = true; if (my !== run) return; hold = false; set({ say: `Captions only. ${(e as Error).name === 'NotAllowedError' ? 'Press play again to allow sound.' : (e as Error).message}` }); }
   }
-  const next = (my: number) => { const { i, on } = store.get(); if (my !== run || !on) return; if (i === lines.length - 1 || (i === lastOf(lines[i].ch) && chapters[lines[i].ch].question)) return end(); set({ i: i + 1, t: 0 }); void speak(++run); };
+  const next = (my: number) => { const { i, on } = store.get(); if (my !== run || !on) return; if (stops(i)) return end(); set({ i: i + 1, t: 0 }); void speak(++run); };
   const frame = (now: number) => {
     if (!store.get().on) return;
     const dt = Math.min(1, (now - clock) / 1000), { i, t } = store.get(); clock = now;
@@ -56,7 +59,7 @@ function makePlayer(chapters: Chapter[]) {
     store, lines, play, pause, go,
     playing: () => store.get().on, toggle: () => (store.get().on ? pause() : play()),
     back: () => { const { i, t } = store.get(); go(t > 2 ? i : i - 1); },   // first press says this line again, the next goes further back
-    forward: () => { const { i } = store.get(); if (i === lastOf(lines[i].ch)) end(); else go(i + 1); },
+    forward: () => { const { i } = store.get(); if (stops(i)) end(); else go(i + 1); },
     seek: (s: number) => { const k = Math.max(0, lines.findLastIndex(l => l.at <= s)); go(k, s - lines[k].at); },
     chapter: (ch: number) => go(firstOf(ch)), again: (ch: number) => { set({ i: firstOf(ch) }); play(); }, onward: (ch: number) => { set({ i: lastOf(ch) + 1 }); play(); },
     rate: (r: number) => { setPref({ rate: r }); if (audio) audio.playbackRate = r; },
