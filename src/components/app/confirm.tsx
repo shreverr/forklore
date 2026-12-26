@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 /** Asks once before something that cannot be undone. */
-export function Confirm({ title, text, yes, onYes, children }: { title: string; text: string; yes: string; onYes: () => Promise<void>; children: React.ReactNode }) {
+export function Confirm({ title, text, yes, onYes, onClose, children }: { onClose?: () => void; title: string; text: string; yes: string; onYes: () => Promise<void>; children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog>
+    <Dialog onOpenChange={o => { if (!o) onClose?.(); }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-md gap-4 p-7">
         <DialogTitle className="text-2xl font-medium">{title}</DialogTitle>

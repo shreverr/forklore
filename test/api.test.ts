@@ -106,7 +106,7 @@ test('Sarvam Prism triage, grading, workspace check-in, reexplain, and Dictate w
   const pc = await (await post(p, 'projectCheck', { goal: 'g', lesson: 'l', output: 'p95 dropped to 18ms' })).json();
   assert.equal(pc.status, 'working');
   assert.ok((await (await post(p, 'reexplain', { goal: 'g', lesson: 'l', passage: 'A cache keeps hot values.', mode: 'simpler', lang: 'hi-IN' })).text()).length > 5);
-  const dc = await (await post(p, 'stt?mode=dictate&lang=hi-IN&vocab=%5B%22KV%22%5D', Buffer.alloc(2000))).json();
+  const dc = await (await post(p, 'stt?mode=dictate&lang=hi-IN&vocab=%5B%22KV%22%5D&context=Caching', Buffer.alloc(2000))).json();
   assert.equal(dc.engine, 'dictate'); assert.equal(dc.text, 'मुझे KV cache सीखना है');
 });
 

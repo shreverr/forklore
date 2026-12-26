@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { addLesson, deleteCourse, useCourse, useEditCourse, useProgress } from '@/lib/data';
 import type { Skills } from '@/lib/logic';
+import { queryClient } from '@/lib/query';
 import { useUser } from '@/lib/session';
 import type { CourseRow } from '@/lib/types';
 import { useL } from '@/lib/translate';
@@ -37,10 +38,16 @@ function Loaded({ c }: { c: CourseRow }) {
   const next = c.syllabus.findIndex(s => !isDone(s.id)), done = c.syllabus.filter(s => isDone(s.id)).length, open = (i: number) => `/lesson/${c.id}/${encodeURIComponent(c.syllabus[i].id)}`;
   const swap = (i: number, j: number) => { const s = [...c.syllabus]; [s[i], s[j]] = [s[j], s[i]]; edit.mutate({ syllabus: s }); };
   const skip = (i: number) => {
-    const s = c.syllabus[i], was = { syllabus: c.syllabus, goal: c.goal }, hurt = plan.filter(x => x.needs?.includes(s.id)).map(x => x.title);
+    const s = c.syllabus[i], hurt = plan.filter(x => x.needs?.includes(s.id)).map(x => x.title);
     edit.mutate({ syllabus: c.syllabus.filter(x => x !== s), goal: { ...c.goal, skipped: [...(c.goal.skipped ?? []), { topic: s.title, why: 'You chose to skip this lesson.' }] } });
-    toast(`Skipped “${plan[i].title}”.`, { description: hurt.length ? `These build on it: ${hurt.join(', ')}.` : undefined, action: { label: 'Undo', onClick: () => edit.mutate(was) } });
+    // Puts back only this lesson: another may have been skipped or added since.
+    const undo = () => {
+      const now = queryClient.getQueryData<CourseRow | null>(['courses', c.id]) ?? c, after = new Set(c.syllabus.slice(i + 1).map(x => x.id)), at = now.syllabus.findIndex(x => after.has(x.id));
+      edit.mutate({ syllabus: now.syllabus.toSpliced(at < 0 ? now.syllabus.length : at, 0, s), goal: { ...now.goal, skipped: now.goal.skipped?.filter(x => x.topic !== s.title) } });
+    };
+    toast(`Skipped “${plan[i].title}”.`, { description: hurt.length ? `These build on it: ${hurt.join(', ')}.` : undefined, action: { label: 'Undo', onClick: undo } });
   };
+  const [menu, setMenu] = useState(false), shut = () => setMenu(false);   // its two dialogs live inside it, so it closes with them
   // Weakest first, settled when the page opens. Sorting again on every tap would move the row away and put another under the pointer.
   const [order] = useState(() => (['new', 'shaky', 'solid'] as const).flatMap(l => Object.keys(c.skills).filter(k => c.skills[k] === l)));
   const sorted: Skills = Object.fromEntries([...new Set([...order, ...Object.keys(c.skills)])].filter(k => k in c.skills).map(k => [k, c.skills[k]]));
@@ -52,12 +59,12 @@ function Loaded({ c }: { c: CourseRow }) {
           <div className="flex shrink-0 items-center gap-2">
             <CallTwig c={c} next={c.syllabus[next]?.title} />
             <TimelineDialog c={c} goal={goal} plan={plan} doneKeys={new Set(c.syllabus.filter(s => isDone(s.id)).map(s => s.id))} />
-            <DropdownMenu>
+            <DropdownMenu open={menu} onOpenChange={setMenu}>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Course options"><MoreVertical className="size-5" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-48">
-                <ChangeGoal c={c} can={goal.can} done={c.syllabus.filter(s => isDone(s.id))}><DropdownMenuItem onSelect={e => e.preventDefault()} className="min-h-10"><PencilLine />Change the goal</DropdownMenuItem></ChangeGoal>
+                <ChangeGoal onClose={shut} c={c} can={goal.can} done={c.syllabus.filter(s => isDone(s.id))}><DropdownMenuItem onSelect={e => e.preventDefault()} className="min-h-10"><PencilLine />Change the goal</DropdownMenuItem></ChangeGoal>
                 <DropdownMenuSeparator />
-                <Confirm title="Delete this course?" text={`${c.upload_id ? 'The file, the course' : 'The course'}, its lessons and its reviews will be deleted. This cannot be undone.`} yes="Delete it" onYes={async () => { await deleteCourse(c); router.push('/home'); }}><DropdownMenuItem variant="destructive" onSelect={e => e.preventDefault()} className="min-h-10"><Trash2 />Delete course</DropdownMenuItem></Confirm>
+                <Confirm onClose={shut} title="Delete this course?" text={`${c.upload_id ? 'The file, the course' : 'The course'}, its lessons and its reviews will be deleted. This cannot be undone.`} yes="Delete it" onYes={async () => { await deleteCourse(c); router.push('/home'); }}><DropdownMenuItem variant="destructive" onSelect={e => e.preventDefault()} className="min-h-10"><Trash2 />Delete course</DropdownMenuItem></Confirm>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -151,7 +158,7 @@ function TimelineDialog({ c, goal, plan, doneKeys }: { c: CourseRow; goal: Cours
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="secondary" size="sm"><Share2 className="size-4" /><span className="max-sm:hidden">Timeline</span></Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="secondary" size="sm" aria-label="Timeline"><Share2 className="size-4" /><span className="max-sm:hidden">Timeline</span></Button></DialogTrigger>
       <DialogContent className="max-h-[85dvh] max-w-lg gap-4 overflow-y-auto p-6">
         <DialogTitle className="text-2xl font-medium">Project timeline</DialogTitle>
         <DialogDescription className="text-base">{goal.project}</DialogDescription>
@@ -179,14 +186,14 @@ function TimelineDialog({ c, goal, plan, doneKeys }: { c: CourseRow; goal: Cours
   );
 }
 
-function ChangeGoal({ c, can, done, children }: { c: CourseRow; can: string; done: CourseRow['syllabus']; children: React.ReactNode }) {
+function ChangeGoal({ c, can, done, onClose, children }: { onClose: () => void; c: CourseRow; can: string; done: CourseRow['syllabus']; children: React.ReactNode }) {
   const [open, setOpen] = useState(false), [text, setText] = useState(can), edit = useEditCourse(c.id);
   const plan = useMutation({
     mutationFn: async () => { const goal = { ...c.goal, can: text.trim() }, rest = await api('syllabus', { goal, skills: c.skills, upload_id: c.upload_id, done: done.map(({ id, title }) => ({ id, title })) }); await edit.mutateAsync({ goal, syllabus: [...done, ...rest] }); },
-    onSuccess: () => { setOpen(false); toast.success('Your lessons are planned again.'); },
+    onSuccess: () => { setOpen(false); onClose(); toast.success('Your lessons are planned again.'); },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={o => { setOpen(o); if (!o) onClose(); }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-lg gap-4 p-7">
         <DialogTitle className="text-2xl font-medium">Change the goal</DialogTitle>

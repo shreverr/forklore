@@ -98,6 +98,8 @@ test('forgiving streak allows one rest day and resets after two', () => {
   assert.equal(s1.days, 3); assert.equal(s1.activeToday, true); assert.equal(s1.week.length, 7);
   const s2 = streakInfo(['2026-12-23T09:00:00Z'], now);
   assert.equal(s2.days, 0); assert.equal(s2.activeToday, false);
+  const tz = process.env.TZ; process.env.TZ = 'Asia/Kolkata';   // 1 am and 11 pm on the same Indian day, two different UTC days
+  try { assert.equal(streakInfo(['2026-12-25T19:30:00Z'], new Date('2026-12-26T17:30:00Z')).activeToday, true); } finally { process.env.TZ = tz ?? 'UTC'; }
 });
 test('prism verdict keeps confident answers and defers borderline ones', () => {
   assert.equal(prismVerdict(0.9), true);

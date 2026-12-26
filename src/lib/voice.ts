@@ -1,5 +1,5 @@
 import { createStore, useSelector } from '@tanstack/react-store';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { speech, transcribe, type TranscribeOpts, type TranscribeResult } from './api';
 import type { Lang } from './langs';
@@ -36,34 +36,44 @@ export async function speak(id: string, texts: string[], langOverride?: Lang) {
   } catch (e) { if (audio === me) toast.error((e as Error).message); }
   if (audio === me) hush();
 }
-export function useListen(id: string, texts: string[]) {
+export function useListen(id: string, texts: string[], lang?: Lang) {
   const { id: now, loading } = useSelector(talk);
-  return { on: now === id, loading: now === id && loading, toggle: () => (now === id ? hush() : void speak(id, texts)) };
+  return { on: now === id, loading: now === id && loading, toggle: () => (now === id ? hush() : void speak(id, texts, lang)) };
 }
 
 /* ---------- Speak instead of typing ---------- */
 export function useMic(onText: (text: string) => void, opts?: TranscribeOpts & { onResult?: (res: TranscribeResult) => void }) {
-  const [state, setState] = useState<'idle' | 'recording' | 'working'>('idle'), rec = useRef<MediaRecorder | null>(null);
+  const [state, setState] = useState<'idle' | 'recording' | 'working'>('idle'), rec = useRef<MediaRecorder | null>(null), run = useRef(0), now = useRef({ onText, opts });
+  useEffect(() => { now.current = { onText, opts }; });   // the learner may type or switch language while speaking
+  const halt = () => { if (rec.current?.state === 'recording') rec.current.stop(); };
+  /** Turns the microphone off and forgets what was said. */
+  const cancel = () => { run.current++; halt(); setState('idle'); };
+  useEffect(() => () => { run.current++; halt(); }, []);
   const toggle = async () => {
-    if (rec.current) return rec.current.stop();
+    if (rec.current) return halt();
     if (!await ensureUser()) return;
+    const me = ++run.current;
     const mic = await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => null);
+    if (me !== run.current) return mic?.getTracks().forEach(t => t.stop());
     if (!mic) return void toast.error('The microphone is blocked. Allow it in the browser, or type instead.');
     const parts: Blob[] = [], r = rec.current = new MediaRecorder(mic);
     const end = setTimeout(() => r.state === 'recording' && r.stop(), 28000);   // Sarvam's direct endpoint takes 30 seconds; press again to add more
     r.ondataavailable = e => parts.push(e.data);
     r.onstop = async () => {
-      clearTimeout(end); mic.getTracks().forEach(t => t.stop()); rec.current = null; setState('working');
+      clearTimeout(end); mic.getTracks().forEach(t => t.stop()); rec.current = null;
+      if (me !== run.current) return;
+      setState('working');
       try {
-        const res = await transcribe(new Blob(parts, { type: r.mimeType }), opts);
+        const res = await transcribe(new Blob(parts, { type: r.mimeType }), now.current.opts);
+        if (me !== run.current) return;
         if (!res.text) throw Error('No words were heard. Try again a little closer.');
-        onText(res.text);
-        opts?.onResult?.(res);
+        now.current.onText(res.text);
+        now.current.opts?.onResult?.(res);
       }
-      catch (e) { toast.error((e as Error).message); }
-      setState('idle');
+      catch (e) { if (me === run.current) toast.error((e as Error).message); }
+      if (me === run.current) setState('idle');
     };
     r.start(); setState('recording');
   };
-  return { state, toggle };
+  return { state, toggle, cancel };
 }

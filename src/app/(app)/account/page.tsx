@@ -23,14 +23,14 @@ export default function AccountPage() {
   const keep = useMutation({ mutationFn: async () => { const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: location.origin + '/home' }); if (error) throw Error(error.message); } });
   if (user === undefined) return null;
   if (!user) return <SignedOut what="You are not signed in" />;
-  const out = async () => { await supabase.auth.signOut(); router.push('/home'); };
+  const out = async () => { await supabase.auth.signOut(); dropDraft(); router.push('/home'); };
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="mb-6 font-medium tracking-tight text-4xl">Account</h1>
       <div className="divide-y border-y">
         {user.is_anonymous
           ? <Row icon={Mail} title="Guest" text="Your work lives only in this browser until you add an email.">
-              {keep.isSuccess ? <p role="status" className="flex gap-2 text-mint"><MailCheck className="size-5 shrink-0" />Check your inbox to finish.</p>
+              {keep.isSuccess ? <p role="status" className="flex gap-2 text-mint"><MailCheck className="size-5 shrink-0" /><span>Check the inbox of {email} to finish. <button type="button" onClick={() => keep.reset()} className="text-lav underline underline-offset-4">Use another email</button></span></p>
                 : <form className="grid gap-2" onSubmit={e => { e.preventDefault(); keep.mutate(); }}><input type="email" aria-label="Email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} className={cn(field, 'h-11')} /><Button type="submit" busy={keep.isPending}>Keep my work</Button></form>}
             </Row>
           : <Row icon={Mail} title={user.email ?? 'Signed in'} text="Your courses open on any device with this email.">{null}</Row>}

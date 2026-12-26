@@ -11,9 +11,9 @@ import type { Triage } from '@/lib/schemas';
 import { ensureUser } from '@/lib/session';
 import { useLang } from '@/lib/translate';
 import { cn } from '@/lib/utils';
-import { hush, speak, useMic } from '@/lib/voice';
+import { hush, speak, useListen, useMic } from '@/lib/voice';
 
-type Turn = { q: string; a: string; triage?: Triage; engine?: 'dictate' | 'saaras'; spokenLang?: Lang };
+type Turn = { id: number; q: string; a: string; passage: string; failed?: boolean; triage?: Triage; engine?: 'dictate' | 'saaras'; spokenLang?: Lang };
 export type AskTrigger = { key: number; question: string; passage: string } | null;
 
 const INTENT_LABEL: Record<Triage['intent'], { label: string; tone: string }> = {
@@ -22,6 +22,15 @@ const INTENT_LABEL: Record<Triage['intent'], { label: string; tone: string }> = 
   deeper: { label: 'Going deeper', tone: 'bg-[#e1f5ee] text-[#0f6e56]' },
   off_topic: { label: 'Side question', tone: 'bg-muted text-muted-foreground' },
 };
+
+function ReadReply({ id, text, lang }: { id: string; text: string; lang: Lang }) {
+  const { on, loading, toggle } = useListen(id, [text], lang);
+  return (
+    <button type="button" onClick={toggle} aria-label={on ? 'Stop reading the reply' : 'Read reply aloud'} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground">
+      {loading ? <Loader2 className="size-3 animate-spin" /> : on ? <Square className="size-2.5 fill-current" /> : <Volume2 className="size-3" />}{on ? 'Stop' : 'Listen'}
+    </button>
+  );
+}
 
 export function AskTwig({
   goal, lesson, passage, vocab = [], trigger, onFork,
@@ -38,23 +47,26 @@ export function AskTwig({
   const [voiceMode, setVoiceMode] = useState(false);
   const [text, setText] = useState('');
   const [chat, setChat] = useState<Turn[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [going, setGoing] = useState(0), busy = going > 0;
   const [pick, setPick] = useState<{ words: string; el: Element | null; x: number; y: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const lastTrigger = useRef<number>(0);
+  const turns = useRef(0);
+  const aloud = useRef(false);   // read when a reply is complete: the panel may have been closed since
+  useEffect(() => { aloud.current = open && voiceMode; }, [open, voiceMode]);
 
-  const ask = async (q: string, opts: { el?: Element | null; passageOverride?: string; speakReply?: boolean; langOverride?: Lang; engine?: 'dictate' | 'saaras' } = {}) => {
+  const ask = async (q: string, opts: { el?: Element | null; passageOverride?: string; langOverride?: Lang; engine?: 'dictate' | 'saaras' } = {}) => {
     const clean = q.trim();
-    if (!clean || busy || !await ensureUser()) return;
+    if (!clean || !await ensureUser()) return;
     const ctxPassage = (opts.passageOverride ?? passage(opts.el)).slice(0, 3000);
     const useLangCode = opts.langOverride ?? lang;
-    const idx = chat.length;
-    const update = (patch: Partial<Turn>) => setChat(c => c.map((t, i) => (i === idx ? { ...t, ...patch } : t)));
-    setText('');
-    setBusy(true);
-    setChat(c => [...c, { q: clean, a: '', engine: opts.engine, spokenLang: useLangCode }]);
+    const id = ++turns.current;
+    const update = (patch: Partial<Turn>) => setChat(c => c.map(t => (t.id === id ? { ...t, ...patch } : t)));
+    setText(t => (t.trim() === clean ? '' : t));   // a half-written question survives Explain
+    setGoing(n => n + 1);
+    setChat(c => [...c, { id, q: clean, a: '', passage: ctxPassage, engine: opts.engine, spokenLang: useLangCode }]);
 
     const triageJob = api('triage', { goal: goal.slice(0, 1500), lesson: lesson.slice(0, 500), passage: ctxPassage, text: clean.slice(0, 1000) })
       .then(t => update({ triage: t }))
@@ -62,12 +74,12 @@ export function AskTwig({
 
     try {
       const full = await stream('ask', { goal: goal.slice(0, 1500), lesson: lesson.slice(0, 500), passage: ctxPassage, text: clean.slice(0, 1000), lang: useLangCode }, a => update({ a }));
-      if ((opts.speakReply ?? voiceMode) && full) void speak(`twig-reply-${idx}`, [full], useLangCode);
+      if (aloud.current && full) void speak(`twig-reply-${id}`, [full], useLangCode);
     } catch (e) {
-      update({ a: (e as Error).message });
+      update({ a: (e as Error).message, failed: true });
     }
     await triageJob;
-    setBusy(false);
+    setGoing(n => n - 1);
   };
 
   // External trigger (e.g., learner clicked "Ask Twig about your last try" below an interactive).
@@ -88,12 +100,13 @@ export function AskTwig({
       context: lesson,
       onResult: res => {
         const heardLang = isLang(res.lang) ? res.lang : lang;
-        void ask(res.text, { speakReply: true, langOverride: heardLang, engine: res.engine });
+        void ask(res.text, { langOverride: heardLang, engine: res.engine });
       },
     },
   );
 
-  const close = () => { hush(); setOpen(false); opener.current?.focus(); };
+  const quiet = () => { hush(); voiceTurn.cancel(); };
+  const close = () => { quiet(); setOpen(false); opener.current?.focus(); };
   useEffect(() => { if (open && !voiceMode) input.current?.focus({ preventScroll: true }); }, [open, voiceMode]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [chat]);
 
@@ -164,7 +177,7 @@ export function AskTwig({
               variant={voiceMode ? 'default' : 'ghost'}
               size="sm"
               aria-pressed={voiceMode}
-              onClick={() => { const next = !voiceMode; setVoiceMode(next); if (!next) hush(); }}
+              onClick={() => { const next = !voiceMode; setVoiceMode(next); if (!next) quiet(); }}
               title="Speak and hear replies aloud"
             >
               {voiceMode ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
@@ -174,20 +187,21 @@ export function AskTwig({
           </header>
 
           <div className="grid min-h-0 content-start gap-4 overflow-y-auto overscroll-contain px-5 py-4">
-            {chat.length ? chat.map((c, i) => {
+            {chat.length ? chat.map(c => {
               const info = c.triage ? INTENT_LABEL[c.triage.intent] : null;
-              const suggestFork = !!onFork && !!c.triage && (c.triage.intent === 'prerequisite_gap' || c.triage.needsFork >= 0.55);
+              const suggestFork = !!onFork && !c.failed && !!c.triage && (c.triage.intent === 'prerequisite_gap' || c.triage.needsFork >= 0.55);
               return (
-                <div key={i} className="grid gap-2">
+                <div key={c.id} className="grid gap-2">
                   <div className="justify-self-end rounded-2xl bg-muted px-4 py-2 text-[15px] leading-6">
                     <p>{c.q}</p>
                     {c.engine && <p className="mt-1 text-[11px] text-muted-foreground">Transcribed via {c.engine === 'dictate' ? 'Sarvam Dictate' : 'Saaras v4'}</p>}
                   </div>
                   <div className="grid gap-2">
-                    <p aria-live="polite" className="text-[15px] leading-7">
+                    <p aria-live="polite" className={cn('text-[15px] leading-7', c.failed && 'text-coral')}>
                       {c.a || <Loader2 aria-label="Thinking" className="size-4 animate-spin text-muted-foreground" />}
                     </p>
-                    {c.a && (
+                    {c.failed && <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => { setChat(all => all.filter(t => t.id !== c.id)); void ask(c.q, { passageOverride: c.passage, langOverride: c.spokenLang, engine: c.engine }); }}>Try again</Button>}
+                    {c.a && !c.failed && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         {info && (
                           <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium', info.tone)}>
@@ -199,14 +213,7 @@ export function AskTwig({
                             Grounded in lesson
                           </span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => void speak(`twig-reply-${i}`, [c.a], c.spokenLang ?? lang)}
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                          aria-label="Read reply aloud"
-                        >
-                          <Volume2 className="size-3" />Listen
-                        </button>
+                        <ReadReply id={`twig-reply-${c.id}`} text={c.a} lang={c.spokenLang ?? lang} />
                       </div>
                     )}
                     {suggestFork && c.a && (
@@ -247,12 +254,12 @@ export function AskTwig({
                   <><Mic className="size-5" />Speak to Twig</>
                 )}
               </Button>
-              <button type="button" onClick={() => setVoiceMode(false)} className="text-xs text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => { quiet(); setVoiceMode(false); }} className="text-xs text-muted-foreground hover:text-foreground">
                 Switch back to typing
               </button>
             </div>
           ) : (
-            <form className="tray relative border-t px-4 pt-3" onSubmit={e => { e.preventDefault(); void ask(text); }}>
+            <form className="tray relative border-t px-4 pt-3" onSubmit={e => { e.preventDefault(); if (!busy) void ask(text); }}>
               <input
                 ref={input}
                 aria-label="Your question"

@@ -26,12 +26,14 @@ export const fakeSarvam = (port: number) => http.createServer(async (req, res) =
   if (path === '/voices/clone') { const id = raw.match(/name="voice_id"\r\n\r\n(.*)\r/)![1]; if (!voices.has(id) || raw.match(/name="text"\r\n\r\n([^]*?)\r\n--/)![1].length > 3000) { res.writeHead(404); return res.end('{}'); } return json({ audio_b64: Buffer.from(`voice ${id};`).toString('base64') }); }
   if (path === '/translate') { if (b.input!.length > 1000) { res.writeHead(400); return res.end('{}'); } return json({ translated_text: b.input!.split('\n').map(l => `हिं ${l}`).join('\n') }); }
   if (path === '/speech-to-text') return json({ transcript: 'मुझे बचत के बारे में सीखना है', language_code: 'hi-IN' });
+  if (path === '/v2/dictate' && (/name="vocabulary"\r\n\r\n\["/.test(raw) || raw.includes('{"topic"') || raw.includes('od-IN'))) { res.writeHead(400); return res.end('{}'); }   // as the real one does
   if (path === '/v2/dictate') return json({ transcript: 'um मुझे KV cache सीखना है', text: 'मुझे KV cache सीखना है', language_code: 'hi-IN', model: 'dictate-v1' });
   if (path === '/v2/systemone') {
-    const qs = ((b as { questions?: Record<string, { type: string; options?: string[] }> }).questions ?? {});
+    const qs = ((b as { questions?: Record<string, { type: string; criteria?: object; options?: unknown; levels?: unknown }> }).questions ?? {});
+    if (Object.values(qs).some(q => 'options' in q || 'levels' in q || (q.type === 'choice' && (!q.criteria || Array.isArray(q.criteria))) || (q.type === 'score' && !Array.isArray(q.criteria)))) { res.writeHead(422); return res.end('{}'); }   // as the real one does
     const answers = Object.fromEntries(Object.entries(qs).map(([k, q]) => {
       if (q.type === 'noul') return [k, { noul: k === 'equivalent' ? 0.91 : k === 'needsFork' ? 0.78 : 0.85, probabilities: { yes: 0.91, no: 0.09 }, confidence: 0.91 }];
-      if (q.type === 'choice') return [k, { choice: k === 'intent' ? 'prerequisite_gap' : q.options?.[0] ?? 'working', probabilities: {}, confidence: 0.86 }];
+      if (q.type === 'choice') return [k, { choice: k === 'intent' ? 'prerequisite_gap' : Object.keys(q.criteria!)[0], probabilities: {}, confidence: 0.86 }];
       return [k, { score: 3.5, probabilities: {}, confidence: 0.72 }];
     }));
     return json({ model: 'sarvam-prism', answers });

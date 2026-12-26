@@ -69,6 +69,9 @@ const claudeRun = <T extends z.ZodType>({ prompt, schema, fast, web, system }: A
   p.stdin.end(prompt);
 }));
 
+/** Now and then a model fills the form with "..." instead of words. It has the right shape, so the schema lets it through. */
+const hollow = (v: unknown): boolean => (typeof v === 'string' ? /^\s*(\.{2,}|…)\s*$/.test(v) : !!v && typeof v === 'object' && Object.values(v).some(hollow));
+
 const parseModelJson = (raw: string): unknown => {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   return JSON.parse(cleaned);
@@ -85,6 +88,7 @@ export async function sarvamJson<T extends z.ZodType>({ prompt: asked, schema, f
     try {
       const j = await (await chat(prompt, { model, max_tokens: fast ? 2400 : 12000, ...raw }, system ?? RULES)).json();
       const v = parseModelJson(String(j.choices?.[0]?.message?.content ?? ''));
+      if (hollow(v)) throw new Oops(502, 'Sarvam returned an incomplete answer. Please try again.');
       const checked = schema.safeParse(v);
       if (checked.success) return checked.data;
       if (checked.error.issues.every(i => i.code === 'too_small' || i.code === 'too_big')) return v as z.infer<T>;
@@ -163,15 +167,15 @@ export async function hear(audio: ArrayBuffer, type: string): Promise<{ text: st
 export async function dictate(audio: ArrayBuffer, type: string, opts: { lang?: string; vocab?: string[]; context?: string } = {}): Promise<{ text: string; transcript: string; lang: string; engine: 'dictate' | 'saaras' }> {
   const f = new FormData();
   f.set('file', new Blob([audio], { type }), type.includes('mp4') ? 'speech.mp4' : type.includes('ogg') ? 'speech.ogg' : 'speech.webm');
-  f.set('language_code', opts.lang && opts.lang !== 'en-IN' ? opts.lang : 'auto');
+  f.set('language_code', !opts.lang || opts.lang === 'en-IN' ? 'auto' : opts.lang === 'od-IN' ? 'or-IN' : opts.lang);   // Dictate has its own code for Odia
   f.set('mode', 'codemix');
-  if (opts.vocab?.length) f.set('vocabulary', JSON.stringify(opts.vocab.slice(0, 60)));
-  if (opts.context) f.set('context', JSON.stringify({ topic: opts.context.slice(0, 400) }));
+  if (opts.vocab?.length) f.set('vocabulary', JSON.stringify(opts.vocab.slice(0, 60).map(word => ({ word: word.slice(0, 64) }))));
+  if (opts.context) f.set('context', JSON.stringify({ text: `A learner speaking about: ${opts.context.slice(0, 400)}` }));
   try {
     const j = await (await sarvam('/v2/dictate', f)).json();
     const cleaned = String(j.text ?? j.transcript ?? '').trim();
     if (!cleaned) throw new Oops(502, 'No words were heard.');
-    return { text: cleaned, transcript: String(j.transcript ?? cleaned), lang: String(j.language_code ?? opts.lang ?? 'en-IN'), engine: 'dictate' };
+    return { text: cleaned, transcript: String(j.transcript ?? cleaned), lang: String(j.language_code ?? opts.lang ?? 'en-IN').replace('or-IN', 'od-IN'), engine: 'dictate' };
   } catch (e) {
     if (e instanceof Oops && e.status === 402) throw e;
     console.warn('dictate unavailable, falling back to saaras:v4:', e instanceof Error ? e.message : e);
@@ -182,8 +186,8 @@ export async function dictate(audio: ArrayBuffer, type: string, opts: { lang?: s
 /* ---------- Sarvam Prism (System-1 Decisions API) ---------- */
 export type PrismQuestion =
   | { type: 'noul'; instructions: string }
-  | { type: 'choice'; instructions: string; options: string[] }
-  | { type: 'score'; instructions: string; levels: number };
+  | { type: 'choice'; instructions: string; criteria: Record<string, string> }   // option id: when it applies
+  | { type: 'score'; instructions: string; criteria: string[] };   // level descriptions, lowest first; the answer counts from 0
 export type PrismAnswer = { noul?: number; choice?: string; score?: number; probabilities?: Record<string, number>; confidence?: number };
 
 /** Fast, calibrated System-1 decisions in a single pass across English, 10 Indian languages, and Hinglish. */
