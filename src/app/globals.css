@@ -32,6 +32,7 @@
 @theme inline {
   --font-sans: system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-pixel: var(--font-geist-pixel-square), var(--font-geist-sans), 'Noto Sans', system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -89,6 +90,76 @@
 }
 
 @utility tray { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+@utility dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--lav) 16%, transparent) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+/* Two notched slabs behind the label. The label itself is not clipped, so focus rings stay whole. */
+@utility slab {
+  position: relative;
+  isolation: isolate;
+  &::before, &::after {
+    --n: 4px;
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--slab, var(--primary));
+    clip-path: polygon(var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n));
+  }
+  &::before { transform: translateY(4px); background: var(--under, var(--violet)); }
+}
+
+/* Scoped dark pixel theme for the landing page (restored from 8f5c418), keeping the rest of the app bright. */
+.landing-dark {
+  color-scheme: dark;
+  --background: #1b161e;
+  --foreground: #f4eadf;
+  --card: #251e2b;
+  --card-foreground: #f4eadf;
+  --popover: #2d2434;
+  --popover-foreground: #f4eadf;
+  --primary: #f4eadf;
+  --primary-foreground: #221a26;
+  --secondary: #33293c;
+  --secondary-foreground: #f4eadf;
+  --muted: #2d2434;
+  --muted-foreground: #b8a9c4;
+  --accent: #3a2e46;
+  --accent-foreground: #f4eadf;
+  --destructive: #ff9a8a;
+  --border: #43364f;
+  --input: #55465f;
+  --ring: #c6abff;
+  --radius: 0.5rem;
+  --lav: #c6abff;
+  --violet: #8a63d2;
+  --gold: #ffd166;
+  --mint: #8fe6b6;
+  --coral: #ff9a8a;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --font-sans: var(--font-geist-sans), 'Noto Sans', system-ui, sans-serif;
+  --animate-hop: hop 1.6s steps(4) infinite;
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+.landing-dark ::selection { background: var(--gold); color: #221a26; }
+.landing-dark .text-lav,
+.landing-dark .hover\:text-lav:hover,
+.landing-dark .before\:text-lav::before,
+.landing-dark .after\:text-lav::after { color: var(--lav); }
+.landing-dark .text-gold { color: var(--gold); }
+.landing-dark .text-mint { color: var(--mint); }
+.landing-dark .text-coral { color: var(--coral); }
+.landing-dark .border-gold { border-color: var(--gold); }
+.landing-dark .hover\:border-lav:hover { border-color: var(--lav); }
+.landing-dark .bg-gold { background-color: var(--gold); }
+.landing-dark .decoration-gold { text-decoration-color: var(--gold); }
+.landing-dark .decoration-violet { text-decoration-color: var(--violet); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
